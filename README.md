@@ -84,6 +84,62 @@ created.invoice.pricing  # InvoicePricing: currency, amount, exponent, usd_per_u
 
 The buyer pays USDC or USDT for `amount_usd_cents`; the rate is kept with the invoice and sent in every webhook. `pricing` is None on an invoice priced in USD. `stablevoy.currencies.list()` gives the supported currencies with their exponent and the market rate (ECB reference rates, checked against Coinbase); `stablevoy.currencies.for_store(store_id)` adds the store's own fixed rates, set in the dashboard, and `effective`, the rate an invoice would use now. With no usable rate the API refuses the invoice with `ApiError.EXCHANGE_RATE_UNAVAILABLE`.
 
+To check a cart total against the store's invoice range before creating the invoice, convert it the way the API does:
+
+```python
+eur = next((c for c in stablevoy.currencies.for_store(store_id) if c.code == "EUR"), None)
+cents = None if eur is None else eur.estimate_usd_cents(4999)
+if cents is None or not store.invoice_range.contains(cents):
+    pass  # No usable rate now, or outside the amounts the store accepts: hide the payment method for this order.
+```
+
+`estimate_usd_cents()` uses integer math and rounds up to the cent, so at the rate in `effective` it gives the API's amount exactly; it returns None when `effective` is None. The API still converts the real price when it creates the invoice, and the rate may have moved by then.
+
+## Subscriptions
+
+A subscription bills a fixed price every period by invoice: when a period starts the API creates its invoice and sends `subscription.invoice_created`, and your shop sends the buyer the payment link. Nothing is taken from the buyer's wallet on its own. The price is in USD cents or, as for invoices, `amount` with `currency`, converted when each period invoice is created.
+
+```python
+from stablevoy import CheckoutLink, SubscriptionInterval
+
+created = stablevoy.subscriptions.create(
+    1999,
+    interval=SubscriptionInterval.MONTH,
+    external_reference="customer-77-gold",
+    idempotency_key="customer-77-gold",
+)
+if created.invoice is not None:
+    # A subscription that starts now carries its first invoice, which gets no subscription.invoice_created event.
+    link = CheckoutLink().for_invoice(created.invoice, anchor)
+```
+
+Also `interval_count` (every 2 weeks), `starts_at` (a later start, up to a year ahead, as a datetime with a time zone; the first invoice then comes with the event), `ends_after` (a number of periods) or `ends_at`, `payment_window_minutes` (how long each period invoice stays payable, shorter than one period) and `return_url`. Read one with `stablevoy.subscriptions.get(subscription_id)`, which gives the subscription and its last 24 `periods` with their invoices, or walk them with `stablevoy.subscriptions.all(status=..., external_reference=..., created_from=...)`.
+
+When a period goes unpaid (its invoice expired, or no invoice could be made within 24 hours) the subscription becomes `past_due` and the API makes a second invoice for that period. Paid in time, it is `active` again; otherwise it is cancelled with `cancel_reason` `payment_failed`. The events all carry `event.subscription`:
+
+- `subscription.invoice_created` and `subscription.past_due`: the period invoice in `event.invoice` and its `event.checkout_url`; build the link with `CheckoutLink().for_event(event, anchor)`. A `past_due` whose invoice could not be made has `event.invoice` None and the reason in `event.failure`.
+- `subscription.invoice_failed`: the invoice of a period could not be made; `event.failure` has the `reason`, `message`, `next_attempt_at` and `gives_up_at`.
+- `subscription.recovered` (paid while past due), `subscription.cancelled` and `subscription.ended` (the last period is over).
+
+```python
+from stablevoy import SubscriptionEventType
+
+if event.type in (SubscriptionEventType.INVOICE_CREATED, SubscriptionEventType.PAST_DUE) and event.invoice is not None:
+    link = CheckoutLink().for_event(event, anchor)
+    # Send link.url to the customer event.subscription.external_reference.
+```
+
+Payments of period invoices come as the usual `invoice.*` events; their `invoice.source` has `kind` `subscription`, the `subscription_id`, `period_index` and `period_attempt` (1, or 2 for the past-due invoice).
+
+Cancelling needs an explicit choice, there is no default:
+
+```python
+stablevoy.subscriptions.cancel(subscription_id, at_period_end=True)  # no further period; the current invoice can still be paid
+stablevoy.subscriptions.cancel(subscription_id, at_period_end=False)  # now, with its open invoices
+```
+
+The API refuses with these codes in `ApiError.code`: `subscription_not_cancellable` (already cancelled or ended), `invalid_interval`, `invalid_subscription_start`, `invalid_subscription_end`, `invalid_payment_window`, `invalid_price` and `subscriptions_unavailable_with_plugin` (the store is connected to a WooCommerce, Easy Digital Downloads or WHMCS plugin, which does not handle subscriptions yet: use a separate store whose webhooks go to your own code).
+
 ## Cancel an unpaid invoice
 
 When the order is cancelled before the buyer pays, cancel its invoice. The payment page then tells the buyer not to pay, and the webhook `invoice.cancelled` is sent. Cancelling it again returns it unchanged.
@@ -186,7 +242,7 @@ stablevoy.stores.revoke_current_key()
 
 ## Verify webhooks
 
-Stablevoy posts an event to your webhook URL when an invoice is paid, overpaid, underpaid, expired, paid late or put on hold. One more, `invoice.payment_flagged`, comes when a later transfer to an invoice that is already paid is flagged by sanctions screening: the invoice keeps its paid status, so this event is not a new payment; the flagged transfer is in `event.data["payment"]`. Another, `store.payout_attention`, comes when the EVM payout wallet this store uses (its own or the account's) becomes unconfirmed and again when it is fine: it carries no invoice, `event.data["payout"]` has the new `status`, its `source` (`store` or `account`), the `blockedNetworks` and a `dashboardUrl`; read `stablevoy.stores.current()` again for the current state. Two more carry no invoice either: `api_key.leaked` when GitHub found an API key of the store in public code (the key is already revoked: connect again or create a new key) and `webhook_secret.leaked` for the webhook signing secret (rotate it in the dashboard). Check the signature before you trust it, using the signing secret shown when you set the webhook in the dashboard. Pass the raw body, exactly as received.
+Stablevoy posts an event to your webhook URL when an invoice is paid, overpaid, underpaid, expired, paid late or put on hold. One more, `invoice.payment_flagged`, comes when a later transfer to an invoice that is already paid is flagged by sanctions screening: the invoice keeps its paid status, so this event is not a new payment; the flagged transfer is in `event.data["payment"]`. Another, `store.payout_attention`, comes when the EVM payout wallet this store uses (its own or the account's) becomes unconfirmed and again when it is fine: it carries no invoice, `event.data["payout"]` has the new `status`, its `source` (`store` or `account`), the `blockedNetworks` and a `dashboardUrl`; read `stablevoy.stores.current()` again for the current state. Two more carry no invoice either: `api_key.leaked` when GitHub found an API key of the store in public code (the key is already revoked: connect again or create a new key) and `webhook_secret.leaked` for the webhook signing secret (rotate it in the dashboard). The `subscription.*` events are described under [Subscriptions](#subscriptions). Check the signature before you trust it, using the signing secret shown when you set the webhook in the dashboard. Pass the raw body, exactly as received.
 
 Flask:
 

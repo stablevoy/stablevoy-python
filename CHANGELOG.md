@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.14.0
+
+- Subscriptions billed by invoice: `subscriptions.create(amount_usd_cents, interval=..., idempotency_key=...)` returns the subscription and, when it starts now, its first invoice with the `checkout_url`; `subscriptions.get(id)` gives a `SubscriptionDetail` with the last 24 periods and their invoices; `subscriptions.list()` and `subscriptions.all()` filter by status, external reference and created day; `subscriptions.cancel(id, at_period_end=...)` cancels at the end of the period or now, with no default. The price is `amount_usd_cents` or `amount` with `currency`, as for invoices.
+- `SubscriptionStatus`, `SubscriptionInterval`, `SubscriptionCancelReason`, `SubscriptionPeriodStatus` and `SubscriptionEventType` hold the known values; `SubscriptionEventType.is_subscription_event(type)`.
+- `WebhookEvent` reads the six `subscription.*` events: `subscription`, the period invoice in `invoice` with `checkout_url` (on `invoice_created` and `past_due`) and `failure` (on `invoice_failed`, and on a `past_due` whose invoice could not be made). `invoice.*` events read as before and have these fields None.
+- `CheckoutLink().for_event(event, anchor)`: the anchored payment link of the period invoice of an event, with the same checks as `for_invoice()`.
+- `InvoiceSource` of a period invoice: kind `InvoiceSource.SUBSCRIPTION`, with `subscription_id`, `period_index` and `period_attempt` (None for other kinds); `invoices.list(source="subscription")` lists them.
+- `Currency.estimate_usd_cents(amount)`: an amount in another currency as US cents at the rate in `effective`, rounded up with integer math exactly as the API rounds it; None when the currency has no usable rate.
+- `Stablevoy` takes `subscriptions` as a keyword argument of its constructor; `Stablevoy.create()` and `Stablevoy.from_transport()` are unchanged.
+- The bundled OpenAPI snapshot is refreshed with the subscription routes, events and error codes.
+- Dev dependency ruff 0.17.6.
+- Needs the API with subscriptions (December 2026).
+
 ## 1.13.0
 
 - Payout wallets in payment links: `PayoutAnchor` (the EVM and Tron wallets your shop confirmed) and `CheckoutLink().for_invoice(created, anchor)`, which returns an `AnchoredLink`: the payment link built from the site and the invoice id with `#payout=...`, and the networks whose wallet the anchor does not name. The Stablevoy payment page then refuses every other wallet, even one a compromised server would name. With no network left it raises `PayoutMismatchError`; a `checkout_url` on another site is refused.

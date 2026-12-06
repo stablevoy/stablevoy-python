@@ -31,6 +31,7 @@ from stablevoy.model.checkout_trail import CheckoutTrail
 from stablevoy.model.checkout_trail_step import CheckoutTrailStep
 from stablevoy.model.connected_store import ConnectedStore
 from stablevoy.model.created_invoice import CreatedInvoice
+from stablevoy.model.created_subscription import CreatedSubscription
 from stablevoy.model.currency import Currency
 from stablevoy.model.currency_rate import CurrencyRate
 from stablevoy.model.deposit_address import DepositAddress
@@ -51,10 +52,23 @@ from stablevoy.model.payout_sources import PayoutSources
 from stablevoy.model.pricing import Pricing
 from stablevoy.model.store import Store
 from stablevoy.model.store_rate import StoreRate
+from stablevoy.model.subscription import Subscription
+from stablevoy.model.subscription_cancel_reason import SubscriptionCancelReason
+from stablevoy.model.subscription_detail import SubscriptionDetail
+from stablevoy.model.subscription_event_type import SubscriptionEventType
+from stablevoy.model.subscription_interval import SubscriptionInterval
+from stablevoy.model.subscription_invoice_failure import SubscriptionInvoiceFailure
+from stablevoy.model.subscription_page import SubscriptionPage
+from stablevoy.model.subscription_period import SubscriptionPeriod
+from stablevoy.model.subscription_period_invoice import SubscriptionPeriodInvoice
+from stablevoy.model.subscription_period_status import SubscriptionPeriodStatus
+from stablevoy.model.subscription_price import SubscriptionPrice
+from stablevoy.model.subscription_status import SubscriptionStatus
 from stablevoy.model.summary_period import SummaryPeriod
 from stablevoy.model.token import Token
 from stablevoy.model.unmatched_transfer import UnmatchedTransfer
 from stablevoy.model.webhook_health import WebhookHealth
+from stablevoy.resources.subscriptions import Subscriptions
 from stablevoy.webhook.webhook_event import WebhookEvent
 from stablevoy.webhook.webhook_verifier import WebhookVerifier
 
@@ -72,6 +86,7 @@ __all__ = [
     "ConfigurationError",
     "ConnectedStore",
     "CreatedInvoice",
+    "CreatedSubscription",
     "Currency",
     "CurrencyRate",
     "DepositAddress",
@@ -104,6 +119,19 @@ __all__ = [
     "StablevoyError",
     "Store",
     "StoreRate",
+    "Subscription",
+    "SubscriptionCancelReason",
+    "SubscriptionDetail",
+    "SubscriptionEventType",
+    "SubscriptionInterval",
+    "SubscriptionInvoiceFailure",
+    "SubscriptionPage",
+    "SubscriptionPeriod",
+    "SubscriptionPeriodInvoice",
+    "SubscriptionPeriodStatus",
+    "SubscriptionPrice",
+    "SubscriptionStatus",
+    "Subscriptions",
     "SummaryPeriod",
     "Token",
     "Transport",

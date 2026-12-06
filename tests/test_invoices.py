@@ -162,6 +162,7 @@ def test_sends_the_filters_and_reads_the_source_of_each_listed_invoice() -> None
         {**invoice, "source": {"kind": "plugin", "platform": "woocommerce", "apiKeyId": "k1"}},
         {**invoice, "source": {"kind": "api_key", "apiKeyId": "k2", "apiKeyName": "own code"}},
         {**invoice, "source": {"kind": "payment_link"}},
+        {**invoice, "source": {"kind": "subscription", "subscriptionId": "s1", "periodIndex": 3, "periodAttempt": 2}},
         {**invoice, "source": None},
     ]
     t = client(answer(200, {"items": items, "nextCursor": None}))
@@ -180,6 +181,7 @@ def test_sends_the_filters_and_reads_the_source_of_each_listed_invoice() -> None
         InvoiceSource("plugin", "woocommerce", "k1", None),
         InvoiceSource("api_key", None, "k2", "own code"),
         InvoiceSource("payment_link", None, None, None),
+        InvoiceSource("subscription", None, None, None, "s1", 3, 2),
         InvoiceSource("not_recorded", None, None, None),
     ]
 

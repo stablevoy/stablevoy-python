@@ -11,11 +11,11 @@ from stablevoy.model.invoice import Invoice
 from stablevoy.model.invoice_page import InvoicePage
 from stablevoy.model.invoice_summary import InvoiceSummary
 from stablevoy.model.summary_range import summary_range_query
+from stablevoy.resources.price_body import price_body
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
-_CURRENCY = re.compile(r"[A-Z]{3}")
 
 
 class Invoices:
@@ -46,7 +46,7 @@ class Invoices:
         expires_in_minutes: how long the buyer has to pay, 15 to 10080 minutes (7 days). None: the store's payment
         window, else the platform default (platform.limits() tells it). Use a day or more for an invoice sent by email.
         """
-        body: dict[str, object] = _amount(amount_usd_cents, amount, currency)
+        body: dict[str, object] = price_body(amount_usd_cents, amount, currency)
         # What the API accepts; anything else would be refused there, or fail inside http.client on the header.
         if idempotency_key is not None and not _IDEMPOTENCY_KEY.fullmatch(idempotency_key):
             raise ValueError("The idempotency key must be 1 to 255 printable ASCII characters without spaces, such as your order id")
@@ -88,7 +88,7 @@ class Invoices:
     ) -> InvoicePage:
         """
         One page of invoices, newest first. Every filter is optional and they combine: ``status`` (InvoiceStatus),
-        ``source`` (payment_link, woocommerce, edd, whmcs, api_key or not_recorded), ``created_from`` and ``created_to``
+        ``source`` (payment_link, woocommerce, edd, whmcs, api_key, subscription or not_recorded), ``created_from`` and ``created_to``
         (UTC days as YYYY-MM-DD, both ends included) and ``search`` (an invoice id or the start of the external reference).
         """
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
@@ -159,25 +159,3 @@ def _check_id(invoice_id: str) -> None:
     # Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
     if not _UUID.fullmatch(invoice_id):
         raise ValueError("An invoice id is a UUID, like 7c3360b5-e8cc-4775-8a13-7324d4f1296e")
-
-
-def _whole(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
-
-
-def _amount(amount_usd_cents: int | None, amount: int | None, currency: str | None) -> dict[str, object]:
-    """The amount part of the body: amountUsdCents, or amount with currency, never both."""
-    if amount_usd_cents is not None:
-        if amount is not None or currency is not None:
-            raise ValueError("Give amount_usd_cents, or amount with currency, not both")
-        if not _whole(amount_usd_cents):
-            raise ValueError("amount_usd_cents must be a positive whole number of US cents, for example 1999 for $19.99")
-        return {"amountUsdCents": amount_usd_cents}
-    if amount is None or currency is None:
-        raise ValueError("Give amount_usd_cents, or amount with currency")
-    if not _whole(amount):
-        raise ValueError("amount must be a positive whole number of the smallest unit of the currency, for example 4999 for 49.99 EUR")
-    # The list of currencies is the API's (currencies.list()); here only the shape of an ISO 4217 code.
-    if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
-        raise ValueError("currency must be an ISO 4217 code in capitals, such as EUR")
-    return {"amount": amount, "currency": currency}

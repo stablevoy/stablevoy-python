@@ -159,6 +159,48 @@ Money that still arrives after a cancel reaches your payout wallet as always and
 
 A store can have up to 1,000 invoices awaiting payment at once; over that `invoices.create()` fails with `ApiError.OPEN_INVOICE_LIMIT_REACHED`, so cancel the ones you no longer need. `stablevoy.platform.limits()` gives this and the other per-store limits.
 
+## Refund a payment
+
+Refund an invoice in full or in part. Stablevoy never holds the money, so a refund is a request: the buyer names a wallet on a refund page (or you pass one you already know), and you send the stablecoins from your payout wallet. Stablevoy sees the transfer on chain and marks the refund completed.
+
+```python
+from stablevoy import RefundStatus
+
+# The idempotency key makes a retried request return the same refund instead of a second one.
+created = stablevoy.refunds.create(
+    invoice_id,
+    amount="12.50",
+    currency="EUR",
+    reason="Out of stock",
+    idempotency_key=f"order-{order_id}-refund-1",
+)
+# Send refund_url to the buyer. It is shown only in this answer: None when you passed refund_address
+# and on a repeated request with the same key (make a new one with refunds.new_link()).
+print(created.refund.status == RefundStatus.AWAITING_ADDRESS, created.refund_url)
+```
+
+With no amount the whole confirmed amount is refunded. `amount` (a decimal string, never a float) and `currency` go together; `network`, `token` and `refund_address` pick the payment and the wallet when you know them.
+
+`refunds.list(invoice_id)` gives the refunds of an invoice and, per network and token, what is still left to refund. `refunds.get(id)` reads one, `refunds.cancel(id)` withdraws one whose transfer was not seen yet, so the amount can be refunded again, and `refunds.new_link(id)` makes a new buyer link when the old one was lost. An invoice also carries `refunded_amount` and `fully_refunded`.
+
+The webhooks `refund.address_provided`, `refund.completed` and `refund.cancelled` carry the refund in `event.refund`; `event.invoice` is None for them, read it with `invoices.get(event.refund.invoice_id)` when you need it. `RefundEventType.is_refund_event(event.type)` tells them apart.
+
+## Export to CSV
+
+Download the transactions or the invoices of a period of UTC days (both ends included, at most 366 days) as CSV for accounting:
+
+```python
+from pathlib import Path
+
+csv = stablevoy.exports.transactions(created_from="2026-11-01", created_to="2026-11-30")
+# The string has no byte order mark; utf-8-sig adds one so Excel opens the file as UTF-8.
+Path("stablevoy-2026-11.csv").write_text(csv, encoding="utf-8-sig", newline="")
+
+paid = stablevoy.exports.invoices(created_from="2026-11-01", created_to="2026-11-30", status="paid")
+```
+
+The transactions file has one row per confirmed payment and per completed refund, with fees and transaction hashes. The invoices file has one row per invoice and takes the same `status` and `source` filters as `invoices.list()`.
+
 ## Totals for a period
 
 Count the invoices of a period and add up what they brought, instead of walking the list. Pass a ready-made period or your own UTC days; one request covers at most 92 days, so ask for a year in four parts.

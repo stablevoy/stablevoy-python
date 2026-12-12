@@ -52,8 +52,16 @@ class UrllibTransport:
         self._timeout = timeout_seconds
 
     def get(self, path: str, query: Mapping[str, str | int] | None = None) -> object:
-        url = self._base_url + path + (f"?{urlencode(query)}" if query else "")
-        return self._decode(self._send(Request(url, method="GET"), retryable=True))  # noqa: S310 - the scheme is checked to be http(s)
+        return self._decode(self._send(Request(self._url(path, query), method="GET"), retryable=True))  # noqa: S310 - the scheme is checked to be http(s)
+
+    def get_text(self, path: str, query: Mapping[str, str | int] | None = None) -> str:
+        request = Request(self._url(path, query), method="GET")  # noqa: S310 - checked scheme
+        request.add_header("Accept", "text/csv")
+        body = self._send(request, retryable=True)
+        try:
+            return body.decode("utf-8-sig")
+        except UnicodeDecodeError as error:
+            raise UnexpectedResponseError("The API answered with a file that is not UTF-8") from error
 
     def delete(self, path: str) -> None:
         self._send(Request(self._base_url + path, method="DELETE"), retryable=True)  # noqa: S310 - checked scheme
@@ -69,7 +77,8 @@ class UrllibTransport:
         """The body of the first successful answer, or the error of the last failed attempt."""
         if self._api_key is not None:
             request.add_header("Authorization", f"Bearer {self._api_key}")
-        request.add_header("Accept", "application/json")
+        if not request.has_header("Accept"):
+            request.add_header("Accept", "application/json")
         request.add_header("User-Agent", self._user_agent)
         attempt = 1
         while True:
@@ -91,6 +100,9 @@ class UrllibTransport:
                 raise api_error
             self._sleep(wait)
             attempt += 1
+
+    def _url(self, path: str, query: Mapping[str, str | int] | None) -> str:
+        return self._base_url + path + (f"?{urlencode(query)}" if query else "")
 
     @staticmethod
     def _is_retryable(error: ApiError) -> bool:

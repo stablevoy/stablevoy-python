@@ -23,6 +23,10 @@ class Limits:
     """Invoices awaiting payment one store may have at once; over it invoices.create() fails with ApiError.OPEN_INVOICE_LIMIT_REACHED."""
     invoices_per_minute_per_store: int
     """New invoices one store may create per minute; over it the API answers 429 (RateLimitedError)."""
+    file_verified_max_invoice_usd_cents: int
+    """Cap per invoice of a store whose website domain is verified by a file."""
+    dns_verified_max_invoice_usd_cents: int
+    """Cap per invoice of a store whose domain is verified by a DNS TXT record."""
 
     @classmethod
     def from_fields(cls, f: Fields) -> Limits:
@@ -35,4 +39,6 @@ class Limits:
             ApiKeysPerStore.from_fields(f.child("apiKeysPerStore")),
             f.integer("openInvoicesPerStore"),
             f.integer("invoicesPerMinutePerStore"),
+            f.integer("fileVerifiedMaxInvoiceUsdCents"),
+            f.integer("dnsVerifiedMaxInvoiceUsdCents"),
         )

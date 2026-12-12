@@ -5,6 +5,8 @@ from datetime import datetime
 
 from stablevoy.model.fields import Fields
 from stablevoy.model.invoice import Invoice
+from stablevoy.model.refund import Refund
+from stablevoy.model.refund_event_type import RefundEventType
 from stablevoy.model.subscription import Subscription
 from stablevoy.model.subscription_event_type import SubscriptionEventType
 from stablevoy.model.subscription_invoice_failure import SubscriptionInvoiceFailure
@@ -26,7 +28,9 @@ class WebhookEvent:
     store uses changed; ``data["payout"]`` holds family, address and source. A shop that anchors its payment links
     (CheckoutLink) shows the merchant the new wallet to confirm and never takes it from this event. api_key.leaked:
     GitHub found an API key of the store in public code and it was revoked; webhook_secret.leaked: the same for the
-    webhook signing secret, which the merchant rotates; ``invoice`` is None for both. Deliveries can repeat: use ``id``
+    webhook signing secret, which the merchant rotates; ``invoice`` is None for both. refund.* (RefundEventType):
+    ``refund`` is the refund and ``invoice`` is None; read the invoice with invoices.get(refund.invoice_id) when you
+    need it. Deliveries can repeat: use ``id``
     to process each event once.
     """
 
@@ -45,11 +49,15 @@ class WebhookEvent:
     """The plain payment link of the period invoice of a subscription event, None when there is none. Prefer CheckoutLink.for_event."""
     failure: SubscriptionInvoiceFailure | None = None
     """Why a period invoice was refused (subscription.invoice_failed, a past_due without invoice), None otherwise."""
+    refund: Refund | None = None
+    """The refund of a refund.* event, None for other types."""
 
     @classmethod
     def from_fields(cls, f: Fields) -> WebhookEvent:
         event_type = f.string("type")
         data = f.child("data")
+        if RefundEventType.is_refund_event(event_type):
+            return cls(f.string("id"), event_type, f.date("createdAt"), None, data.raw(), refund=Refund.from_fields(data.child("refund")))
         if SubscriptionEventType.is_subscription_event(event_type):
             return cls._subscription_event(f, event_type, data)
         invoice = Invoice.from_fields(data.child("invoice")) if event_type.startswith("invoice.") else None

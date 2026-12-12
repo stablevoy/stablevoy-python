@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.0
+
+- Refunds: `refunds.create(invoice_id, amount=..., currency=..., network=..., token=..., refund_address=..., reason=..., idempotency_key=...)` asks for a full or partial refund (every argument optional; `amount` with `currency`) and returns a `CreatedRefund` with the refund and the buyer's `refund_url` (None when the wallet was passed); `refunds.list(invoice_id)` gives `InvoiceRefunds` with what is left to refund per network and token (`RefundableAmount`); `refunds.get(id)`, `refunds.cancel(id)` and `refunds.new_link(id)`. The input is checked before any request.
+- `RefundStatus` and `RefundEventType` hold the known values; `RefundEventType.is_refund_event(type)`. `WebhookEvent` reads `refund.address_provided`, `refund.completed` and `refund.cancelled`: `refund`, with `invoice` None. Other events have `refund` None.
+- `Invoice.refunded_amount` (`RefundedAmount` per network and token, in base units) and `Invoice.fully_refunded`, read when the API sends them.
+- CSV exports: `exports.transactions(created_from=..., created_to=...)` and `exports.invoices(created_from=..., created_to=..., status=..., source=...)` return the file as a string without the byte order mark. `Transport` gains `get_text(path, query)`.
+- `Limits.file_verified_max_invoice_usd_cents` and `Limits.dns_verified_max_invoice_usd_cents`: the per-invoice caps of a store with a verified website domain.
+- `Stablevoy` takes `refunds` and `exports` as keyword arguments of its constructor; `Stablevoy.create()` and `Stablevoy.from_transport()` are unchanged.
+- The bundled OpenAPI snapshot is refreshed with the refund and export routes.
+- Dev dependencies unchanged: the pinned tools are current except ruff 0.17.7, not taken (released less than 3 days ago). The package itself still has no runtime dependencies.
+- Needs the API with refunds and exports (December 2026).
+
 ## 1.14.0
 
 - Subscriptions billed by invoice: `subscriptions.create(amount_usd_cents, interval=..., idempotency_key=...)` returns the subscription and, when it starts now, its first invoice with the `checkout_url`; `subscriptions.get(id)` gives a `SubscriptionDetail` with the last 24 periods and their invoices; `subscriptions.list()` and `subscriptions.all()` filter by status, external reference and created day; `subscriptions.cancel(id, at_period_end=...)` cancels at the end of the period or now, with no default. The price is `amount_usd_cents` or `amount` with `currency`, as for invoices.

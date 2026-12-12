@@ -9,6 +9,7 @@ from stablevoy.model.invoice_pricing import InvoicePricing
 from stablevoy.model.invoice_source import InvoiceSource
 from stablevoy.model.invoice_status import InvoiceStatus
 from stablevoy.model.payment import Payment
+from stablevoy.model.refunded_amount import RefundedAmount
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,16 @@ class Invoice:
     The price and rate of an invoice created in another currency than USD (amount_usd_cents is that price converted at
     creation, rounded up to the cent). None when priced in USD, and on webhook events recorded before 19 November 2026.
     """
+    refunded_amount: tuple[RefundedAmount, ...] | None = None
+    """
+    Completed refunds per network and token; empty when nothing was refunded. None on invoices and events from before
+    13 December 2026, which did not carry it.
+    """
+    fully_refunded: bool | None = None
+    """
+    True when completed refunds cover every confirmed payment in full. A refund never changes the invoice status. None
+    like refunded_amount.
+    """
 
     @classmethod
     def from_fields(cls, f: Fields) -> Invoice:
@@ -59,6 +70,8 @@ class Invoice:
             f.objects("payments", Payment.from_fields),
             InvoiceSource.from_nullable_fields(None if f.raw()["source"] is None else f.child("source")) if "source" in f.raw() else None,
             InvoicePricing.from_fields(f.child("pricing")) if f.raw().get("pricing") is not None else None,
+            f.objects("refundedAmount", RefundedAmount.from_fields) if "refundedAmount" in f.raw() else None,
+            f.boolean("fullyRefunded") if "fullyRefunded" in f.raw() else None,
         )
 
     def is_paid(self) -> bool:

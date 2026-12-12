@@ -25,7 +25,9 @@ from .support import answer, client
 
 LIMITS = {
     "minInvoiceUsdCents": 500,
-    "maxInvoiceUsdCents": 100000,
+    "maxInvoiceUsdCents": 1000000,
+    "fileVerifiedMaxInvoiceUsdCents": 10000000,
+    "dnsVerifiedMaxInvoiceUsdCents": 100000000000,
     "defaultInvoiceLifetimeMinutes": 60,
     "minInvoiceLifetimeMinutes": 15,
     "maxInvoiceLifetimeMinutes": 10080,
@@ -82,7 +84,7 @@ def test_names_the_integration_in_the_user_agent() -> None:
 
 
 def test_exports_the_version() -> None:
-    assert stablevoy.__version__ == "1.14.0"
+    assert stablevoy.__version__ == "1.15.0"
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -90,7 +92,7 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/limits":
             self._reply(
                 200,
-                b'{"minInvoiceUsdCents":500,"maxInvoiceUsdCents":100000,"defaultInvoiceLifetimeMinutes":60,"minInvoiceLifetimeMinutes":15,"maxInvoiceLifetimeMinutes":10080,"apiKeysPerStore":{"plugin":1,"mcp":5,"api":10},"openInvoicesPerStore":1000,"invoicesPerMinutePerStore":60}',
+                b'{"minInvoiceUsdCents":500,"maxInvoiceUsdCents":1000000,"fileVerifiedMaxInvoiceUsdCents":10000000,"dnsVerifiedMaxInvoiceUsdCents":100000000000,"defaultInvoiceLifetimeMinutes":60,"minInvoiceLifetimeMinutes":15,"maxInvoiceLifetimeMinutes":10080,"apiKeysPerStore":{"plugin":1,"mcp":5,"api":10},"openInvoicesPerStore":1000,"invoicesPerMinutePerStore":60}',
             )
         elif self.path == "/v1/store":
             self.send_response(302)

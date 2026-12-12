@@ -8,8 +8,10 @@ from stablevoy.http.opener import Opener
 from stablevoy.http.retry_policy import RetryPolicy
 from stablevoy.http.transport import Transport
 from stablevoy.resources.currencies import Currencies
+from stablevoy.resources.exports import Exports
 from stablevoy.resources.invoices import Invoices
 from stablevoy.resources.platform import Platform
+from stablevoy.resources.refunds import Refunds
 from stablevoy.resources.stores import Stores
 from stablevoy.resources.subscriptions import Subscriptions
 from stablevoy.resources.unmatched_transfers import UnmatchedTransfers
@@ -27,6 +29,8 @@ class Stablevoy:
         currencies: Currencies,
         *,
         subscriptions: Subscriptions,
+        refunds: Refunds,
+        exports: Exports,
     ) -> None:
         self.invoices = invoices
         self.stores = stores
@@ -34,6 +38,8 @@ class Stablevoy:
         self.unmatched_transfers = unmatched_transfers
         self.currencies = currencies
         self.subscriptions = subscriptions
+        self.refunds = refunds
+        self.exports = exports
 
     @classmethod
     def create(
@@ -68,4 +74,6 @@ class Stablevoy:
             UnmatchedTransfers(transport),
             Currencies(transport),
             subscriptions=Subscriptions(transport),
+            refunds=Refunds(transport),
+            exports=Exports(transport),
         )

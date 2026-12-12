@@ -135,12 +135,16 @@ def test_reads_the_invoice_lifetime_from_the_limits() -> None:
         limits["minInvoiceLifetimeMinutes"],
         limits["maxInvoiceLifetimeMinutes"],
     )
+    assert (result.file_verified_max_invoice_usd_cents, result.dns_verified_max_invoice_usd_cents) == (
+        limits["fileVerifiedMaxInvoiceUsdCents"],
+        limits["dnsVerifiedMaxInvoiceUsdCents"],
+    )
     assert ApiError.INVALID_INVOICE_LIFETIME == "invalid_invoice_lifetime"
 
 
 def test_reads_the_invoice_range_of_the_store_and_refuses_an_answer_without_it() -> None:
     store = dict(example("GET", "/v1/store", 200))
-    assert client(answer(200, store)).client.stores.current().invoice_range == InvoiceRange(500, 100_000)
+    assert client(answer(200, store)).client.stores.current().invoice_range == InvoiceRange(500, 1_000_000)
     raised = (
         client(answer(200, {**store, "invoiceRange": {"minUsdCents": 500, "maxUsdCents": 20_000_000}}))
         .client.stores.current()

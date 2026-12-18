@@ -1,6 +1,5 @@
 import re
 
-from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.http.transport import Transport
 from stablevoy.model.currency import Currency
 from stablevoy.model.fields import Fields
@@ -30,6 +29,4 @@ class Currencies:
 
 
 def _parse(data: object) -> tuple[Currency, ...]:
-    if not isinstance(data, list):
-        raise UnexpectedResponseError("currencies is not a list")
-    return tuple(Currency.from_fields(Fields.of(item, f"currencies[{i}]")) for i, item in enumerate(data))
+    return Fields.list_of(data, "currencies", Currency.from_fields)

@@ -71,12 +71,19 @@ class Fields:
             raise self._wrong(key, "a list")
         return value
 
+    @staticmethod
+    def list_of(value: object, path: str, parse: Callable[[Fields], T]) -> tuple[T, ...]:
+        """Each item of a decoded JSON list of objects, parsed with ``parse``; the items are named path[0], path[1], ... in errors."""
+        if not isinstance(value, list):
+            raise UnexpectedResponseError(f"{path} is not a list")
+        return tuple(parse(Fields.of(item, f"{path}[{i}]")) for i, item in enumerate(value))
+
     def objects(self, key: str, parse: Callable[[Fields], T]) -> tuple[T, ...]:
         """Each item of a list of objects, parsed with ``parse``."""
-        return tuple(parse(Fields.of(item, f"{self._path}.{key}[{i}]")) for i, item in enumerate(self.values(key)))
+        return Fields.list_of(self.values(key), self.path_of(key), parse)
 
     def child(self, key: str) -> Fields:
-        return Fields.of(self._value(key), f"{self._path}.{key}")
+        return Fields.of(self._value(key), self.path_of(key))
 
     def nullable_child(self, key: str) -> Fields | None:
         """An object or None; the key itself must be there."""
@@ -92,7 +99,7 @@ class Fields:
 
     def _value(self, key: str) -> object:
         if key not in self._data:
-            raise UnexpectedResponseError(f"{self._path}.{key} is missing")
+            raise UnexpectedResponseError(f"{self.path_of(key)} is missing")
         return self._data[key]
 
     def _parse_date(self, key: str, value: str) -> datetime:
@@ -105,4 +112,4 @@ class Fields:
         return parsed
 
     def _wrong(self, key: str, expected: str) -> UnexpectedResponseError:
-        return UnexpectedResponseError(f"{self._path}.{key} is not {expected}")
+        return UnexpectedResponseError(f"{self.path_of(key)} is not {expected}")

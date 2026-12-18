@@ -1,4 +1,3 @@
-from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.http.transport import Transport
 from stablevoy.model.fields import Fields
 from stablevoy.model.limits import Limits
@@ -19,7 +18,4 @@ class Platform:
         return Pricing.from_fields(Fields.of(self._transport.get("/v1/pricing"), "pricing"))
 
     def networks(self) -> tuple[Network, ...]:
-        data = self._transport.get("/v1/networks")
-        if not isinstance(data, list):
-            raise UnexpectedResponseError("networks is not a list")
-        return tuple(Network.from_fields(Fields.of(item, f"networks[{i}]")) for i, item in enumerate(data))
+        return Fields.list_of(self._transport.get("/v1/networks"), "networks", Network.from_fields)

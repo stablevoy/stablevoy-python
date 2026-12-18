@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -29,6 +30,26 @@ from stablevoy.model.fields import Fields
 def test_names_the_field_that_is_missing_or_wrong(data: dict[str, object], read: Callable[[Fields], object], message: str) -> None:
     with pytest.raises(UnexpectedResponseError, match=message.replace(".", "\\.")):
         read(Fields(data, "x"))
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ({"a": {"k": 1}}, "x.a is not a list"),
+        ({"a": [{"k": 1}, 2]}, "x.a[1] is not a JSON object"),
+        ({"a": [{"k": "z"}]}, "x.a[0].k is not an integer"),
+    ],
+)
+def test_names_the_list_or_item_that_is_wrong(data: dict[str, object], message: str) -> None:
+    with pytest.raises(UnexpectedResponseError, match=re.escape(message)):
+        Fields(data, "x").objects("a", lambda i: i.integer("k"))
+
+
+def test_parses_each_object_of_a_list_also_a_top_level_answer() -> None:
+    assert Fields({"a": [{"k": 1}, {"k": 2}]}, "x").objects("a", lambda i: i.integer("k")) == (1, 2)
+    assert Fields.list_of([], "top", lambda i: i.integer("k")) == ()
+    with pytest.raises(UnexpectedResponseError, match="top is not a list"):
+        Fields.list_of({"k": 1}, "top", lambda i: i.integer("k"))
 
 
 def test_reads_nulls_and_dates() -> None:

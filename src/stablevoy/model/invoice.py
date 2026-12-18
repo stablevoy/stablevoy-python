@@ -50,6 +50,11 @@ class Invoice:
     True when completed refunds cover every confirmed payment in full. A refund never changes the invoice status. None
     like refunded_amount.
     """
+    shortfall_usd_cents: int | None = None
+    """
+    How much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in US
+    cents rounded up; 0 when it was paid in full or is not paid. None on invoices and events from before December 2026.
+    """
 
     @classmethod
     def from_fields(cls, f: Fields) -> Invoice:
@@ -72,6 +77,7 @@ class Invoice:
             InvoicePricing.from_fields(f.child("pricing")) if f.raw().get("pricing") is not None else None,
             f.objects("refundedAmount", RefundedAmount.from_fields) if "refundedAmount" in f.raw() else None,
             f.boolean("fullyRefunded") if "fullyRefunded" in f.raw() else None,
+            f.integer("shortfallUsdCents") if "shortfallUsdCents" in f.raw() else None,
         )
 
     def is_paid(self) -> bool:

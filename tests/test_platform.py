@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from stablevoy import ApiError, InvoiceRange, PayoutSources, Store, UnexpectedResponseError, WebhookHealth
+from stablevoy import ApiError, InvoiceRange, PayoutSources, Store, UnderpaymentTolerance, UnexpectedResponseError, WebhookHealth
 
 from .support import answer, client, example, example_value
 
@@ -154,6 +154,17 @@ def test_reads_the_invoice_range_of_the_store_and_refuses_an_answer_without_it()
     del store["invoiceRange"]
     with pytest.raises(UnexpectedResponseError):
         client(answer(200, store)).client.stores.current()
+
+
+def test_reads_the_underpayment_tolerance_none_from_an_older_api_and_refuses_an_incomplete_one() -> None:
+    store = dict(example("GET", "/v1/store", 200))
+    tolerance = {"percentBps": 100, "maxUsdCents": 500, "capPercentBps": 1000, "capUsdCents": 1000}
+    read = client(answer(200, {**store, "underpaymentTolerance": tolerance})).client.stores.current()
+    assert read.underpayment_tolerance == UnderpaymentTolerance(100, 500, 1000, 1000)
+    older = {k: v for k, v in store.items() if k != "underpaymentTolerance"}
+    assert client(answer(200, older)).client.stores.current().underpayment_tolerance is None
+    with pytest.raises(UnexpectedResponseError):
+        client(answer(200, {**store, "underpaymentTolerance": {"percentBps": 100}})).client.stores.current()
 
 
 def test_refuses_a_store_without_the_evm_payout_fields() -> None:

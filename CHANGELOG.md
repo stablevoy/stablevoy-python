@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0
+
+- `Invoice.shortfall_usd_cents`: how much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in US cents rounded up; 0 when it was paid in full or is not paid; None when the API does not send it. Read in webhook events too.
+- `Store.underpayment_tolerance` (`UnderpaymentTolerance`: `percent_bps`, `max_usd_cents`, `cap_percent_bps`, `cap_usd_cents`): how much less than the amount due new EVM invoices of the store accept, the smaller of the two applying; None from an older API. Read only; it is set in the dashboard with a wallet signature. Tron invoices always need the exact amount.
+- The bundled OpenAPI snapshot is refreshed with the underpayment tolerance.
+- Internal: one `Fields` helper reads every list of objects in an answer (the nested lists and the networks, currencies and unmatched transfers answers); error messages and the public API are unchanged.
+- Dev dependency updated: ruff 0.17.7. Not taken: mypy 2.5.0 and ruff 0.17.8 (released less than 3 days ago). The package itself still has no runtime dependencies.
+
 ## 1.15.0
 
 - Refunds: `refunds.create(invoice_id, amount=..., currency=..., network=..., token=..., refund_address=..., reason=..., idempotency_key=...)` asks for a full or partial refund (every argument optional; `amount` with `currency`) and returns a `CreatedRefund` with the refund and the buyer's `refund_url` (None when the wallet was passed); `refunds.list(invoice_id)` gives `InvoiceRefunds` with what is left to refund per network and token (`RefundableAmount`); `refunds.get(id)`, `refunds.cancel(id)` and `refunds.new_link(id)`. The input is checked before any request.

@@ -24,6 +24,15 @@ def test_asks_for_a_period_and_reads_the_totals() -> None:
     by_network = summary["byNetwork"]
     assert isinstance(by_network, list)
     assert result.by_network == tuple(NetworkTotal(n["network"], n["token"], n["payments"], n["receivedUsdMicros"]) for n in by_network)
+    assert result.shortfall_usd_micros == summary["shortfallUsdMicros"]
+    assert result.shortfall_invoice_count == summary["shortfallInvoiceCount"]
+
+
+@pytest.mark.parametrize("field", ["shortfallUsdMicros", "shortfallInvoiceCount"])
+def test_refuses_an_answer_without_the_shortfall_totals(field: str) -> None:
+    without = {key: value for key, value in example("GET", "/v1/invoices/summary", 200).items() if key != field}
+    with pytest.raises(UnexpectedResponseError, match=rf"summary\.{field} is missing"):
+        client(answer(200, without)).client.invoices.summary(period=SummaryPeriod.THIS_MONTH)
 
 
 def test_asks_for_own_days() -> None:

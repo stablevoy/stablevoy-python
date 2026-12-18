@@ -65,8 +65,8 @@ class Store:
     """State of the webhook endpoint (failing, paused); None when the store has no webhook URL. Resumed only in the dashboard."""
     invoice_range: InvoiceRange
     """The amounts an invoice of this store may have now; offer the payment method only inside it."""
-    underpayment_tolerance: UnderpaymentTolerance | None = None
-    """How much less than the amount due new EVM invoices accept. None from an API older than December 2026."""
+    underpayment_tolerance: UnderpaymentTolerance
+    """How much less than the amount due new EVM invoices accept; set only in the dashboard. Tron invoices always need the exact amount."""
 
     def can_accept_payments(self) -> bool:
         """
@@ -108,7 +108,7 @@ class Store:
             f.nullable_date("archivedAt"),
             _webhook_health(f.nullable_child("webhookHealth")),
             InvoiceRange.from_fields(f.child("invoiceRange")),
-            UnderpaymentTolerance.from_fields(f.child("underpaymentTolerance")) if "underpaymentTolerance" in f.raw() else None,
+            UnderpaymentTolerance.from_fields(f.child("underpaymentTolerance")),
         )
 
 

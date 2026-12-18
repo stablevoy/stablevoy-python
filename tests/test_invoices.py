@@ -196,12 +196,9 @@ def test_reads_the_source_of_a_single_invoice_and_none_from_an_older_api() -> No
     assert t.client.invoices.get(INVOICE_ID).source is None
 
 
-def test_reads_the_shortfall_accepted_under_the_tolerance_and_none_from_an_older_api() -> None:
-    invoice = example("GET", "/v1/invoices/{invoiceId}", 200)
-    older = {k: v for k, v in invoice.items() if k != "shortfallUsdCents"}
-    t = client(answer(200, {**invoice, "shortfallUsdCents": 80}), answer(200, older))
+def test_reads_the_shortfall_accepted_under_the_tolerance() -> None:
+    t = client(answer(200, {**example("GET", "/v1/invoices/{invoiceId}", 200), "shortfallUsdCents": 80}))
     assert t.client.invoices.get(INVOICE_ID).shortfall_usd_cents == 80
-    assert t.client.invoices.get(INVOICE_ID).shortfall_usd_cents is None
 
 
 @pytest.mark.parametrize(

@@ -46,6 +46,12 @@ def test_reads_the_source_of_an_invoice_event_and_accepts_an_older_event_without
     assert older.invoice.source is None
 
 
+def test_accepts_a_stored_invoice_event_created_before_the_underpayment_tolerance_without_the_shortfall() -> None:
+    older = WebhookVerifier(SECRET, clock=At(PAID["timestamp"])).verify(PAID["body"], PAID["header"])
+    assert older.invoice is not None
+    assert older.invoice.shortfall_usd_cents is None
+
+
 def test_gives_the_data_of_a_payout_attention_event_without_an_invoice() -> None:
     assert PAYOUT_ATTENTION["name"] == "store.payout_attention"
     event = WebhookVerifier(SECRET, clock=At(PAYOUT_ATTENTION["timestamp"])).verify(PAYOUT_ATTENTION["body"], PAYOUT_ATTENTION["header"])

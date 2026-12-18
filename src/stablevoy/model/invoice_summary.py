@@ -23,6 +23,13 @@ class InvoiceSummary:
     received_usd_micros: str
     """The money that counts for them (confirmed and screened clear), in millionths of a dollar, as a string."""
     by_network: tuple[NetworkTotal, ...]
+    shortfall_usd_micros: str
+    """How much less than the amount due the paid invoices were accepted with under the store's underpayment tolerance.
+
+    In millionths of a dollar, as a string.
+    """
+    shortfall_invoice_count: int
+    """How many paid invoices were accepted short."""
 
     @classmethod
     def from_fields(cls, f: Fields) -> InvoiceSummary:
@@ -36,4 +43,6 @@ class InvoiceSummary:
             f.integer("invoicedUsdCents"),
             f.string("receivedUsdMicros"),
             f.objects("byNetwork", NetworkTotal.from_fields),
+            f.string("shortfallUsdMicros"),
+            f.integer("shortfallInvoiceCount"),
         )

@@ -36,7 +36,9 @@ from stablevoy.model.created_subscription import CreatedSubscription
 from stablevoy.model.currency import Currency
 from stablevoy.model.currency_rate import CurrencyRate
 from stablevoy.model.deposit_address import DepositAddress
+from stablevoy.model.event_invoice import EventInvoice
 from stablevoy.model.invoice import Invoice
+from stablevoy.model.invoice_fields import InvoiceFields
 from stablevoy.model.invoice_page import InvoicePage
 from stablevoy.model.invoice_pricing import InvoicePricing
 from stablevoy.model.invoice_range import InvoiceRange
@@ -103,8 +105,10 @@ __all__ = [
     "Currency",
     "CurrencyRate",
     "DepositAddress",
+    "EventInvoice",
     "Exports",
     "Invoice",
+    "InvoiceFields",
     "InvoicePage",
     "InvoicePricing",
     "InvoiceRange",

@@ -7,7 +7,7 @@ from stablevoy.checkout.payout_anchor import PayoutAnchor
 from stablevoy.errors.payout_mismatch_error import PayoutMismatchError
 from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.model.created_invoice import CreatedInvoice
-from stablevoy.model.invoice import Invoice
+from stablevoy.model.invoice_fields import InvoiceFields
 from stablevoy.webhook.webhook_event import WebhookEvent
 
 
@@ -50,7 +50,7 @@ class CheckoutLink:
             raise ValueError(f"The {event.type} event carries no invoice to pay; {only}")
         return self._build(event.invoice, event.checkout_url, anchor)
 
-    def _build(self, invoice: Invoice, checkout_url: str, anchor: PayoutAnchor) -> AnchoredLink:
+    def _build(self, invoice: InvoiceFields, checkout_url: str, anchor: PayoutAnchor) -> AnchoredLink:
         if not checkout_url.startswith(self._site_url + "/"):
             raise UnexpectedResponseError(f"The payment link of the answer is not on {self._site_url}; refusing to send the buyer there")
         addresses = invoice.deposit_addresses

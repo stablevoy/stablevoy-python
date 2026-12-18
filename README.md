@@ -49,7 +49,7 @@ Narrow the list by source, created days (UTC, both ends included) or a search by
 from stablevoy import InvoiceSource
 
 for invoice in stablevoy.invoices.all(source=InvoiceSource.PAYMENT_LINK, created_from="2026-11-01", created_to="2026-11-30"):
-    print(invoice.id, invoice.source.kind if invoice.source else None)
+    print(invoice.id, invoice.source.kind)
 ```
 
 ## Confirm the payout wallet in the payment link
@@ -295,7 +295,7 @@ from flask import Flask, request
 
 from stablevoy import SignatureError, WebhookVerifier
 
-verifier = WebhookVerifier(os.environ["STABLEVOY_WEBHOOK_SECRET"])
+verifier = WebhookVerifier.create(os.environ["STABLEVOY_WEBHOOK_SECRET"])
 app = Flask(__name__)
 
 

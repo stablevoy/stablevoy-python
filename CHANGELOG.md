@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.16.0
+## 2.0.0
+
+Breaking:
+
+- `Invoice` from the API is complete: `source` (`InvoiceSource`), `pricing` (`InvoicePricing | None`, None when priced in US dollars), `refunded_amount`, `fully_refunded` and `shortfall_usd_cents` are always set and have no defaults. An answer without one of them is refused with `UnexpectedResponseError` naming the field, like every other required field. Upgrade: drop the `is None` checks you used on these fields of invoices read with `invoices.create()`, `get()`, `list()`, `all()` and `cancel()`; code that builds `Invoice(...)` by hand passes the five values.
+- `WebhookEvent.invoice` is an `EventInvoice`: the same invoice with these five fields `... | None`, because a webhook event is stored when it happens and can be redelivered from the dashboard at any time, and an event recorded before a field existed does not carry it. `Invoice` and `EventInvoice` share the base dataclass `InvoiceFields` (the common fields and `is_paid()`). Upgrade: code that reads `event.invoice` keeps its None checks for these fields; a parameter annotated `Invoice` that receives `event.invoice` takes `EventInvoice`, or `InvoiceFields` when it receives both.
+- `WebhookVerifier`: the constructor takes `(secret, tolerance_seconds, clock)`, all required; `WebhookVerifier.create(secret, *, tolerance_seconds=300)` gives the verifier with the system clock. Upgrade: `WebhookVerifier(secret)` becomes `WebhookVerifier.create(secret)`, `WebhookVerifier(secret, tolerance_seconds=600)` becomes `WebhookVerifier.create(secret, tolerance_seconds=600)`; a test with its own clock calls the constructor.
+
+Also in this release:
 
 - `Invoice.shortfall_usd_cents`: how much less than the amount due a paid invoice was accepted with under the store's underpayment tolerance, in US cents rounded up; 0 when it was paid in full or is not paid. Read in webhook events too; None only in webhook events created before the underpayment tolerance (a stored event can be redelivered at any time).
 - `InvoiceSummary.shortfall_usd_micros` and `shortfall_invoice_count`: the shortfall the paid invoices of the range were accepted with under the underpayment tolerance, in millionths of a dollar as a string, and how many of them.

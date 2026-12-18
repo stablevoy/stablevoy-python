@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from stablevoy.model.event_invoice import EventInvoice
 from stablevoy.model.fields import Fields
-from stablevoy.model.invoice import Invoice
 from stablevoy.model.refund import Refund
 from stablevoy.model.refund_event_type import RefundEventType
 from stablevoy.model.subscription import Subscription
@@ -37,7 +37,7 @@ class WebhookEvent:
     id: str
     type: str
     created_at: datetime
-    invoice: Invoice | None
+    invoice: EventInvoice | None
     """
     The invoice of an invoice.* event, or the period invoice of subscription.invoice_created and subscription.past_due;
     None otherwise.
@@ -60,7 +60,7 @@ class WebhookEvent:
             return cls(f.string("id"), event_type, f.date("createdAt"), None, data.raw(), refund=Refund.from_fields(data.child("refund")))
         if SubscriptionEventType.is_subscription_event(event_type):
             return cls._subscription_event(f, event_type, data)
-        invoice = Invoice.from_fields(data.child("invoice")) if event_type.startswith("invoice.") else None
+        invoice = EventInvoice.from_fields(data.child("invoice")) if event_type.startswith("invoice.") else None
         return cls(f.string("id"), event_type, f.date("createdAt"), invoice, data.raw())
 
     @classmethod
@@ -70,7 +70,7 @@ class WebhookEvent:
             f.string("id"),
             event_type,
             f.date("createdAt"),
-            None if invoice is None else Invoice.from_fields(invoice),
+            None if invoice is None else EventInvoice.from_fields(invoice),
             data.raw(),
             Subscription.from_fields(data.child("subscription")),
             None if invoice is None else invoice.string("checkoutUrl"),

@@ -62,7 +62,7 @@ def deliver(event_type: str, data: dict[str, object]) -> WebhookEvent:
         {"id": "5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", "type": event_type, "createdAt": "2026-12-06T12:00:00.000Z", "data": data}
     )
     v1 = hmac.new(SECRET.encode(), f"{NOW}.{body}".encode(), hashlib.sha256).hexdigest()
-    return WebhookVerifier(SECRET, clock=At(NOW)).verify(body, f"t={NOW},v1={v1}")
+    return WebhookVerifier(SECRET, 300, At(NOW)).verify(body, f"t={NOW},v1={v1}")
 
 
 def test_gives_the_subscription_the_period_invoice_and_its_link_of_invoice_created() -> None:

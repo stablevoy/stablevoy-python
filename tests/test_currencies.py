@@ -31,11 +31,8 @@ def test_creates_an_invoice_priced_in_eur_and_reads_the_price_and_the_rate() -> 
     assert p.rate_at == datetime(2026, 11, 19, 15, 0, tzinfo=UTC)
 
 
-def test_reads_a_usd_invoice_and_an_old_payload_without_pricing() -> None:
-    usd = example("GET", "/v1/invoices/{invoiceId}", 200)
-    old = {k: v for k, v in usd.items() if k != "pricing"}
-    t = client(answer(200, usd), answer(200, old))
-    assert t.client.invoices.get(INVOICE_ID).pricing is None
+def test_reads_a_usd_invoice_with_pricing_none() -> None:
+    t = client(answer(200, example("GET", "/v1/invoices/{invoiceId}", 200)))
     assert t.client.invoices.get(INVOICE_ID).pricing is None
 
 

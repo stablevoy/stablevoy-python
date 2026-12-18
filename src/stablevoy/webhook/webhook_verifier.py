@@ -19,14 +19,24 @@ class WebhookVerifier:
     returns the event. Pass the raw request body exactly as received, before any JSON parsing.
     """
 
-    def __init__(self, secret: str, *, tolerance_seconds: int = 300, clock: Clock | None = None) -> None:
+    def __init__(self, secret: str, tolerance_seconds: int, clock: Clock) -> None:
+        """
+        ``secret`` is the webhook signing secret of the store (svwhsec_...; older whsec_... secrets keep working),
+        ``tolerance_seconds`` how old a signature may be, ``clock`` the time to compare it with. WebhookVerifier.create()
+        passes the system clock.
+        """
         if not secret:
             raise ValueError("The webhook signing secret is empty. It is shown once when you set the webhook URL in the dashboard.")
         if tolerance_seconds < 1:
             raise ValueError("tolerance_seconds must be at least 1")
         self._secret = secret.encode()
         self._tolerance = tolerance_seconds
-        self._clock: Clock = clock if clock is not None else SystemClock()
+        self._clock = clock
+
+    @classmethod
+    def create(cls, secret: str, *, tolerance_seconds: int = 300) -> WebhookVerifier:
+        """The verifier for a server: the system clock, signatures up to tolerance_seconds (300 by default) old."""
+        return cls(secret, tolerance_seconds, SystemClock())
 
     def verify(self, raw_body: bytes | str, signature_header: str | None) -> WebhookEvent:
         body = raw_body.encode() if isinstance(raw_body, str) else raw_body

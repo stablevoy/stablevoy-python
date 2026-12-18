@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from stablevoy import ApiError, InvoiceSource, InvoiceStatus, __version__
+from stablevoy import ApiError, InvoiceSource, InvoiceStatus, UnexpectedResponseError, __version__
 
 from .support import INVOICE_ID, answer, client, example, problem
 
@@ -186,14 +186,17 @@ def test_sends_the_filters_and_reads_the_source_of_each_listed_invoice() -> None
     ]
 
 
-def test_reads_the_source_of_a_single_invoice_and_none_from_an_older_api() -> None:
-    invoice = example("GET", "/v1/invoices/{invoiceId}", 200)
-    older = {k: v for k, v in invoice.items() if k != "source"}
-    t = client(answer(200, invoice), answer(200, older))
-    source = t.client.invoices.get(INVOICE_ID).source
-    assert source is not None
-    assert source.kind == InvoiceSource.PLUGIN
-    assert t.client.invoices.get(INVOICE_ID).source is None
+def test_reads_the_source_of_a_single_invoice() -> None:
+    t = client(answer(200, example("GET", "/v1/invoices/{invoiceId}", 200)))
+    assert t.client.invoices.get(INVOICE_ID).source.kind == InvoiceSource.PLUGIN
+
+
+@pytest.mark.parametrize("key", ["pricing", "source", "refundedAmount", "fullyRefunded", "shortfallUsdCents"])
+def test_refuses_an_invoice_answer_without_a_field_the_api_always_sends(key: str) -> None:
+    invoice = {k: v for k, v in example("GET", "/v1/invoices/{invoiceId}", 200).items() if k != key}
+    t = client(answer(200, invoice))
+    with pytest.raises(UnexpectedResponseError, match=rf"invoice\.{key} is missing"):
+        t.client.invoices.get(INVOICE_ID)
 
 
 def test_reads_the_shortfall_accepted_under_the_tolerance() -> None:

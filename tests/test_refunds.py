@@ -166,20 +166,14 @@ def test_refuses_an_id_that_is_not_a_uuid() -> None:
     assert t.opener.sent == []
 
 
-def test_reads_the_invoice_refund_fields_and_leaves_them_none_on_an_older_answer() -> None:
+def test_reads_the_invoice_refund_fields() -> None:
     invoice = {
         **example("GET", "/v1/invoices/{invoiceId}", 200),
         "refundedAmount": [{"network": "base", "token": USDC, "amount": "5000000"}],
         "fullyRefunded": False,
     }
-    older = example("GET", "/v1/invoices/{invoiceId}", 200)
-    older.pop("refundedAmount", None)
-    older.pop("fullyRefunded", None)
-    t = client(answer(200, invoice), answer(200, older))
-    read = t.client.invoices.get(INVOICE_ID)
+    read = client(answer(200, invoice)).client.invoices.get(INVOICE_ID)
     assert (read.refunded_amount, read.fully_refunded) == ((RefundedAmount("base", USDC, "5000000"),), False)
-    old = t.client.invoices.get(INVOICE_ID)
-    assert (old.refunded_amount, old.fully_refunded) == (None, None)
 
 
 SECRET = "svwhsec_test_refund_events"
@@ -199,7 +193,7 @@ def deliver(event_type: str, data: dict[str, object]) -> WebhookEvent:
         {"id": "5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", "type": event_type, "createdAt": "2026-12-12T11:03:05.000Z", "data": data}
     )
     v1 = hmac.new(SECRET.encode(), f"{NOW}.{body}".encode(), hashlib.sha256).hexdigest()
-    return WebhookVerifier(SECRET, clock=At(NOW)).verify(body, f"t={NOW},v1={v1}")
+    return WebhookVerifier(SECRET, 300, At(NOW)).verify(body, f"t={NOW},v1={v1}")
 
 
 @pytest.mark.parametrize("event_type", [RefundEventType.ADDRESS_PROVIDED, RefundEventType.COMPLETED, RefundEventType.CANCELLED])

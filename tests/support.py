@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass, field
 from email.message import Message
 from pathlib import Path
+from typing import Any
 from urllib.request import Request
 
 from stablevoy import RetryPolicy, Stablevoy
@@ -17,12 +18,19 @@ INVOICE_ID = "7c3360b5-e8cc-4775-8a13-7324d4f1296e"
 
 def example_value(method: str, path: str, status: int) -> object:
     """A response example of the API's own OpenAPI document (tests/fixtures/openapi.json), object or list."""
-    node: object = OPENAPI
-    for key in ("paths", path, method.lower(), "responses", str(status), "content", "application/json", "example"):
-        assert isinstance(node, dict), f"no example for {method} {path} {status} at {key}"
-        node = node[key]
     # A copy: a test that changes its example must not change it for the tests after it.
-    return copy.deepcopy(node)
+    return copy.deepcopy(_response(method, path, status)["example"])
+
+
+def known_values(method: str, path: str, status: int, list_name: str, field_name: str) -> object:
+    """The known values of a nullable text field in the objects of a response's list, from the schema of the same document."""
+    return _response(method, path, status)["schema"]["properties"][list_name]["items"]["properties"][field_name]["anyOf"][0]["enum"]
+
+
+def _response(method: str, path: str, status: int) -> dict[str, Any]:
+    document: dict[str, Any] = OPENAPI
+    response: dict[str, Any] = document["paths"][path][method.lower()]["responses"][str(status)]["content"]["application/json"]
+    return response
 
 
 def example(method: str, path: str, status: int) -> dict[str, object]:

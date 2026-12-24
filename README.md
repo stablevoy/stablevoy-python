@@ -231,10 +231,12 @@ print(funnel.opened_on["page"], funnel.opened_on["widget"])
 
 trail = stablevoy.invoices.checkout_trail(invoice.id)
 for step in trail.steps:
-    print(step.at.isoformat(), step.step, step.surface or "")
+    print(step.at.isoformat(), step.step, step.surface or step.reason or "")
 ```
 
-Steps come as strings, so a step added to the API later reaches you by its name; `CheckoutStep` holds the known ones. A buyer who pays from another device or by hand may skip page steps, so read the numbers as a guide, not as a count of visits.
+`reason`, `network` and `connection` tell what went wrong in a wallet: on `wallet_failed` the reason (`WalletFailureReason`), the network the buyer was paying on and how the wallet was connected (`WalletConnection`); on `tx_failed`, a transaction that failed on the network, the network and the connection. They are None on every other step and when the payment page did not report them.
+
+Steps, reasons and connections come as strings, so a value added to the API later reaches you by its name; `CheckoutStep` and the two classes above hold the known ones. A buyer who pays from another device or by hand may skip page steps, so read the numbers as a guide, not as a count of visits.
 
 ## Unmatched transfers
 

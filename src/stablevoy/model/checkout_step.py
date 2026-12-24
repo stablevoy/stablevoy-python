@@ -21,6 +21,8 @@ class CheckoutStep:
     WALLET_FAILED: Final = "wallet_failed"
     TX_SENT: Final = "tx_sent"
     """The wallet sent the transaction."""
+    TX_FAILED: Final = "tx_failed"
+    """The transaction the wallet sent failed on the network."""
     DETECTED: Final = "detected"
     """The first payment was seen on chain (trail only)."""
     PAID: Final = "paid"

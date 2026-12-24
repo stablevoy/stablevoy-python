@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+
+- `CheckoutTrailStep` gains `reason`, `network` and `connection`: why a payment from the buyer's wallet failed (on `wallet_failed`), the network the buyer was paying on and how the wallet was connected (on `wallet_failed` and `tx_failed`). Each is a string, or None where it does not belong or was not reported. An answer without one of them is refused with `UnexpectedResponseError` naming the field, like every other field.
+- `CheckoutStep.TX_FAILED`: the transaction the wallet sent failed on the network. In the trail and in `CheckoutFunnel.steps`.
+- `WalletFailureReason` and `WalletConnection` hold the known values.
+- Code that builds `CheckoutTrailStep(...)` by hand, for example in its own tests, passes the three values after `surface`.
+- The bundled OpenAPI snapshot is refreshed with the new step and fields.
+- Dev dependencies updated: mypy 2.5.0, ruff 0.17.8. The package itself still has no runtime dependencies.
+
 ## 2.0.0
 
 Breaking:

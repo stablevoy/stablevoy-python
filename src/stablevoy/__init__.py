@@ -79,6 +79,8 @@ from stablevoy.model.summary_period import SummaryPeriod
 from stablevoy.model.token import Token
 from stablevoy.model.underpayment_tolerance import UnderpaymentTolerance
 from stablevoy.model.unmatched_transfer import UnmatchedTransfer
+from stablevoy.model.wallet_connection import WalletConnection
+from stablevoy.model.wallet_failure_reason import WalletFailureReason
 from stablevoy.model.webhook_health import WebhookHealth
 from stablevoy.resources.exports import Exports
 from stablevoy.resources.refunds import Refunds
@@ -167,6 +169,8 @@ __all__ = [
     "UnexpectedResponseError",
     "UnmatchedTransfer",
     "ValidationError",
+    "WalletConnection",
+    "WalletFailureReason",
     "WebhookEvent",
     "WebhookHealth",
     "WebhookVerifier",

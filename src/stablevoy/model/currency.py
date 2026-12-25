@@ -17,27 +17,37 @@ class Currency:
     """One currency an invoice can be priced in, with its rates (GET /v1/currencies, GET /v1/stores/{id}/currencies)."""
 
     code: str
-    """ISO 4217 code."""
+    """ISO 4217 code, or the code the store gave its own currency, such as COINS."""
     exponent: int
     """Decimal places of the smallest unit: 2 for EUR (amount 1999 is 19.99), 0 for JPY."""
     market: MarketRate | None
-    """None for USD and before the first refresh."""
+    """None for USD, for the store's own currency and before the first refresh."""
     store: StoreRate | None
     """The store's own rate (store list only); None when the store uses the market rate."""
     effective: CurrencyRate | None
     """The rate an invoice created now would use; None: an invoice in this currency is refused right now."""
+    name: str | None = None
+    """The name the store gave its own currency; None for a listed one, or when the API answered without it."""
+    custom: bool | None = None
+    """
+    True for a currency the store added itself: it is in for_store() only, and its rate is the merchant's. None only when
+    the API answered without it.
+    """
 
     @classmethod
     def from_fields(cls, f: Fields) -> Currency:
         market = f.nullable_child("market")
         store = f.nullable_child("store")
         effective = f.nullable_child("effective")
+        carried = f.raw()
         return cls(
             f.string("code"),
             f.integer("exponent"),
             None if market is None else MarketRate.from_fields(market),
             None if store is None else StoreRate.from_fields(store),
             None if effective is None else CurrencyRate.from_fields(effective),
+            f.nullable_string("name") if "name" in carried else None,
+            f.boolean("custom") if "custom" in carried else None,
         )
 
     def estimate_usd_cents(self, amount: int) -> int | None:

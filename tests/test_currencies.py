@@ -49,6 +49,10 @@ def test_reads_a_usd_invoice_with_pricing_none() -> None:
         {"amount": True, "currency": "EUR"},
         {"amount": 100, "currency": "eur"},
         {"amount": 100, "currency": 978},
+        {"amount": 100, "currency": "EU"},
+        {"amount": 100, "currency": "COINSCOINSC"},
+        {"amount": 100, "currency": "1COIN"},
+        {"amount": 100, "currency": "EUR\n"},
     ],
 )
 def test_refuses_an_amount_of_the_wrong_shape_before_sending(kwargs: dict[str, object]) -> None:
@@ -80,7 +84,35 @@ def test_lists_the_currencies_and_those_of_a_store_with_its_own_rates() -> None:
     assert own.store.set_at == datetime(2026, 11, 19, 16, 20, tzinfo=UTC)
 
 
-def test_reads_a_currency_that_prices_no_invoice_right_now() -> None:
+@pytest.mark.parametrize("code", ["TZS", "COINS", "GOLD100", "ABCDEFGHIJ"])
+def test_creates_an_invoice_in_a_currency_the_store_added(code: str) -> None:
+    pricing = {**PRICING, "currency": code, "amount": 500, "exponent": 0, "usdPerUnit": "0.01", "rateSource": "merchant"}
+    t = client(answer(201, {**example("POST", "/v1/invoices", 201), "amountUsdCents": 500, "pricing": pricing}))
+    invoice = t.client.invoices.create(amount=500, currency=code).invoice
+    assert json.loads(t.opener.last.body or b"") == {"amount": 500, "currency": code}
+    assert invoice.pricing is not None
+    assert (invoice.pricing.currency, invoice.pricing.rate_source) == (code, "merchant")
+
+
+def test_tells_a_currency_the_store_added_from_a_listed_one_and_estimates_in_it() -> None:
+    mine = example_value("GET", "/v1/stores/{storeId}/currencies", 200)
+    assert isinstance(mine, list)
+    coins = {
+        "code": "COINS",
+        "exponent": 0,
+        "name": "Game coins",
+        "custom": True,
+        "market": None,
+        "store": {"usdPerUnit": "0.01", "setAt": "2026-12-25T10:00:00.000Z", "divergesFromMarket": False},
+        "effective": {"usdPerUnit": "0.01", "source": "merchant"},
+    }
+    found = client(answer(200, [*(c for c in mine if not c["custom"]), coins])).client.currencies.for_store(INVOICE_ID)
+    assert (found[0].name, found[0].custom) == (None, False)
+    (own,) = [c for c in found if c.custom]
+    assert (own.code, own.name, own.estimate_usd_cents(500)) == ("COINS", "Game coins", 500)
+
+
+def test_reads_a_currency_that_prices_no_invoice_right_now_from_an_answer_without_name_and_custom() -> None:
     stale = {
         "code": "GBP",
         "exponent": 2,
@@ -91,6 +123,7 @@ def test_reads_a_currency_that_prices_no_invoice_right_now() -> None:
     t = client(answer(200, [stale]))
     (gbp,) = t.client.currencies.list()
     assert gbp.effective is None
+    assert (gbp.name, gbp.custom) == (None, None)
     assert gbp.market is not None
     assert not gbp.market.usable
 

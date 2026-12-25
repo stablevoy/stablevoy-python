@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import re
-
-_CURRENCY = re.compile(r"[A-Z]{3}")
+from stablevoy.resources.currency_code import currency_code
 
 
 def whole_positive(value: object) -> bool:
@@ -22,7 +20,4 @@ def price_body(amount_usd_cents: int | None, amount: int | None, currency: str |
         raise ValueError("Give amount_usd_cents, or amount with currency")
     if not whole_positive(amount):
         raise ValueError("amount must be a positive whole number of the smallest unit of the currency, for example 4999 for 49.99 EUR")
-    # The list of currencies is the API's (currencies.list()); here only the shape of an ISO 4217 code.
-    if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
-        raise ValueError("currency must be an ISO 4217 code in capitals, such as EUR")
-    return {"amount": amount, "currency": currency}
+    return {"amount": amount, "currency": currency_code(currency)}

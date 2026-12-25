@@ -7,11 +7,11 @@ from stablevoy.model.created_refund import CreatedRefund
 from stablevoy.model.fields import Fields
 from stablevoy.model.invoice_refunds import InvoiceRefunds
 from stablevoy.model.refund import Refund
+from stablevoy.resources.currency_code import currency_code
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 _DECIMAL = re.compile(r"(0|[1-9]\d*)(\.\d+)?")
-_CURRENCY = re.compile(r"[A-Z]{3}")
 _AMOUNT_MAX = 24
 _ADDRESS_MAX = 64
 _REASON_MAX = 200
@@ -62,9 +62,7 @@ class Refunds:
                 raise ValueError(f'amount must be a plain decimal string such as "12.50", at most {_AMOUNT_MAX} characters')
             body["amount"] = amount
         if currency is not None:
-            if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
-                raise ValueError('currency must be an ISO 4217 code such as "USD"')
-            body["currency"] = currency
+            body["currency"] = currency_code(currency)
         for name, key, value in (
             ("network", "network", network),
             ("token", "token", token),

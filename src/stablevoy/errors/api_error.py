@@ -35,7 +35,7 @@ class ApiError(StablevoyError):
     """
 
     CURRENCY_NOT_SUPPORTED = "currency_not_supported"
-    """The currency is not one of currencies.list()."""
+    """The currency is not one of currencies.for_store(): neither listed nor added by the store in the dashboard."""
 
     INVALID_INVOICE_FILTER = "invalid_invoice_filter"
     """A list or summary filter the API refuses, such as a summary range longer than 92 days or one that ends before it starts."""

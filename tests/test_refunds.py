@@ -86,7 +86,7 @@ def test_create_sends_an_empty_body_for_a_full_refund_and_no_key_when_none_is_gi
         ({"amount": "1,5", "currency": "USD"}, "plain decimal string"),
         ({"amount": 12.5, "currency": "USD"}, "plain decimal string"),
         ({"amount": "1" * 25, "currency": "USD"}, "plain decimal string"),
-        ({"amount": "1", "currency": "usd"}, "ISO 4217"),
+        ({"amount": "1", "currency": "usd"}, "3 to 10 capital letters"),
         ({"network": ""}, "network must be 1 to 64 characters"),
         ({"token": 5}, "token must be 1 to 64 characters"),
         ({"refund_address": "x" * 65}, "refund_address must be 1 to 64 characters"),

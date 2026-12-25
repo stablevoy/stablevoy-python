@@ -40,7 +40,7 @@ class Invoices:
         first invoice (replayed: True) instead of a second one, and only then does this library retry on its own.
 
         Give the amount either in US cents (amount_usd_cents), or in your own currency: amount in its smallest unit
-        (4999 is 49.99 EUR) with currency, an ISO 4217 code from currencies.list(). The API converts it once, at
+        (4999 is 49.99 EUR) with currency, a code from currencies.for_store(). The API converts it once, at
         creation, rounded up to the cent, and keeps the rate in invoice.pricing.
 
         expires_in_minutes: how long the buyer has to pay, 15 to 10080 minutes (7 days). None: the store's payment

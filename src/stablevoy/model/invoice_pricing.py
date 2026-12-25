@@ -14,7 +14,7 @@ class InvoicePricing:
     """
 
     currency: str
-    """ISO 4217 code, one of currencies.list()."""
+    """ISO 4217 code, or the code of a currency the store added itself."""
     amount: int
     exponent: int
     """Decimal places of currency: 2 for EUR, 0 for JPY."""

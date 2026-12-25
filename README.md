@@ -3,7 +3,7 @@
 [![CI](https://github.com/stablevoy/stablevoy-python/actions/workflows/ci.yml/badge.svg)](https://github.com/stablevoy/stablevoy-python/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/stablevoy)](https://pypi.org/project/stablevoy/)
 
-Python client for [Stablevoy](https://stablevoy.com), the non-custodial gateway for USDT and USDC payments. Customers pay on chain and the money goes straight to your own wallet: USDC and USDT on Base, Arbitrum, Optimism, Avalanche, Polygon and BNB Chain, and USDT (TRC20) on Tron with no fee.
+Python client for [Stablevoy](https://stablevoy.com), the non-custodial gateway for USDT and USDC payments. Customers pay on chain and the money goes straight to your own wallet: USDC on Base, USDC and USDT on Arbitrum, Optimism, Polygon, BNB Chain and Avalanche, and USDT (TRC20) on Tron with no fee.
 
 The library creates invoices, reads them, and verifies the signed webhooks that tell your shop an order is paid. It has no dependencies, needs Python 3.11 or newer and is fully typed.
 
@@ -83,6 +83,14 @@ created.invoice.pricing  # InvoicePricing: currency, amount, exponent, usd_per_u
 ```
 
 The buyer pays USDC or USDT for `amount_usd_cents`; the rate is kept with the invoice and sent in every webhook. `pricing` is None on an invoice priced in USD. `stablevoy.currencies.list()` gives the supported currencies with their exponent and the market rate (ECB reference rates, checked against Coinbase); `stablevoy.currencies.for_store(store_id)` adds the store's own fixed rates, set in the dashboard, and `effective`, the rate an invoice would use now. With no usable rate the API refuses the invoice with `ApiError.EXCHANGE_RATE_UNAVAILABLE`.
+
+A currency that is not in the list, such as the coins of a game or TZS, is added by the store in the dashboard (Settings, Invoices) with its code, decimals and price in US dollars. After that its code works like any other, in invoices, subscriptions and refunds:
+
+```python
+stablevoy.invoices.create(amount=500, currency="COINS", external_reference="order-1044")  # 500 COINS at 0.01 USD is 5.00 USD
+```
+
+`currencies.for_store(store_id)` returns it with `custom` True and the `name` the store gave it. A code the store has not added is refused with `ApiError.CURRENCY_NOT_SUPPORTED`.
 
 To check a cart total against the store's invoice range before creating the invoice, convert it the way the API does:
 

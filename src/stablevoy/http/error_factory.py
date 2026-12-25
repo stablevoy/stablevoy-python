@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from stablevoy.errors.api_error import ApiError
 from stablevoy.errors.authentication_error import AuthenticationError
 from stablevoy.errors.maintenance_error import MaintenanceError
@@ -9,6 +7,7 @@ from stablevoy.errors.not_found_error import NotFoundError
 from stablevoy.errors.problem_issue import ProblemIssue
 from stablevoy.errors.rate_limited_error import RateLimitedError
 from stablevoy.errors.validation_error import ValidationError
+from stablevoy.json_text import parse_json
 
 
 class ErrorFactory:
@@ -45,7 +44,7 @@ class ErrorFactory:
     @staticmethod
     def _parse(body: bytes) -> dict[str, object]:
         try:
-            value = json.loads(body)
+            value = parse_json(body)
         except ValueError:
             return {}
         return value if isinstance(value, dict) else {}

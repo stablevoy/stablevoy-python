@@ -139,6 +139,24 @@ def test_refuses_a_signed_body_that_is_no_event(body: str, reason: str) -> None:
         WebhookVerifier(SECRET, 300, At(1000)).verify(body, f"t=1000,v1={signature}")
 
 
+def test_refuses_a_signed_body_nested_too_deeply_to_read() -> None:
+    body = "[" * 200_000
+    signature = hmac.new(SECRET.encode(), f"1000.{body}".encode(), hashlib.sha256).hexdigest()
+    with pytest.raises(SignatureError, match="is not JSON"):
+        WebhookVerifier(SECRET, 300, At(1000)).verify(body, f"t=1000,v1={signature}")
+
+
+@pytest.mark.parametrize("secret", [" ", "\n", "\r\n", "whsec_first\nsecond", "whsec_\u00e9"])
+def test_refuses_an_unusable_secret_without_repeating_it(secret: str) -> None:
+    with pytest.raises(ValueError, match="The webhook signing secret is empty or has a space") as caught:
+        WebhookVerifier.create(secret)
+    assert "first" not in str(caught.value)
+
+
+def test_accepts_a_secret_read_from_a_file_with_a_line_break_at_the_end() -> None:
+    assert WebhookVerifier(f"{SECRET}\n", 300, At(PAID["timestamp"])).verify(PAID["body"], PAID["header"]).type == "invoice.paid"
+
+
 def test_create_uses_the_system_clock_so_an_old_vector_is_refused() -> None:
     with pytest.raises(SignatureError, match="too old"):
         WebhookVerifier.create(SECRET).verify(PAID["body"], PAID["header"])

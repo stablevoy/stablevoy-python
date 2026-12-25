@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.1
+
+Security fixes. Updating is recommended for every shop; no code has to change.
+
+- An API key or a webhook secret that is blank, or that has a space, a line break or a character outside printable ASCII, is refused when the client or the verifier is built, and the message never repeats the value. A blank webhook secret used to be accepted. Spaces and line breaks around the value are dropped, so a key read from a file works.
+- An API key with a line break no longer ends up in the text of an exception.
+- `repr()` of `ConnectedStore` no longer shows the API key and the webhook secret.
+- JSON nested too deeply to read is a `StablevoyError` like any other broken answer or event.
+- An error answer cut short by a broken connection is a `TransportError`, like any other cut answer.
+- An answer over 256 MiB is refused with `UnexpectedResponseError` instead of being read whole.
+- Dev dependencies unchanged, they are the current releases. The package itself still has no runtime dependencies.
+
 ## 2.2.0
 
 - A store can add its own currency in the dashboard (game coins, or a national currency such as TZS), and its code works in `invoices.create()`, `subscriptions.create()` and `refunds.create()`. The code check before a request takes 3 to 10 capital letters and digits, the first a letter; it was exactly three letters. Which codes a store can use is still decided by the API.

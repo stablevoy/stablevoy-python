@@ -54,6 +54,14 @@ def test_redeems_a_connect_code_without_an_api_key() -> None:
     )
 
 
+def test_the_repr_of_a_connected_store_shows_no_key() -> None:
+    client_, _, _ = connect(answer(200, exchange_answer()))
+    shown = repr(client_.exchange(code="code-1", code_verifier="verifier-1", site=SITE))
+    assert "store_name=" in shown
+    assert "sk_live_example" not in shown
+    assert "whsec_example" not in shown
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [

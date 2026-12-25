@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import re
 
 from stablevoy.errors.signature_error import SignatureError
 from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
+from stablevoy.json_text import parse_json
+from stablevoy.keys.clean_secret import clean_secret
 from stablevoy.model.fields import Fields
 from stablevoy.time.clock import Clock
 from stablevoy.time.system_clock import SystemClock
@@ -25,11 +26,15 @@ class WebhookVerifier:
         ``tolerance_seconds`` how old a signature may be, ``clock`` the time to compare it with. WebhookVerifier.create()
         passes the system clock.
         """
-        if not secret:
-            raise ValueError("The webhook signing secret is empty. It is shown once when you set the webhook URL in the dashboard.")
+        text = clean_secret(secret)
+        if text is None:
+            raise ValueError(
+                "The webhook signing secret is empty or has a space, a line break or another character a secret never has. "
+                "It is shown once when you set the webhook URL in the dashboard."
+            )
         if tolerance_seconds < 1:
             raise ValueError("tolerance_seconds must be at least 1")
-        self._secret = secret.encode()
+        self._secret = text.encode()
         self._tolerance = tolerance_seconds
         self._clock = clock
 
@@ -47,7 +52,7 @@ class WebhookVerifier:
         if not any(hmac.compare_digest(expected, signature) for signature in signatures):
             raise SignatureError("The webhook signature does not match: wrong secret, or the body was changed")
         try:
-            decoded: object = json.loads(body)
+            decoded = parse_json(body)
         except ValueError as error:
             raise SignatureError("The webhook is signed but its body is not JSON") from error
         try:

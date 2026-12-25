@@ -288,6 +288,8 @@ connected = StablevoyConnect.create().exchange(code=code, code_verifier=code_ver
 # Store connected.api_key and connected.webhook_secret; connected.store_name is the store the merchant chose.
 ```
 
+The answer holds the key and the secret in plain text. Its `repr()` does not show them, `dataclasses.asdict()` does, so never log it that way.
+
 When the merchant disconnects the shop, give the key up so it stops working at once. A key that is already revoked raises `AuthenticationError`, which for a disconnect means the same:
 
 ```python
@@ -350,7 +352,7 @@ if check_api_key(value) is KeyCheck.MISTYPED:
 
 Every error extends `StablevoyError`. API errors are `ApiError` with the HTTP `status`, a stable `code`, a readable `detail` and a link to the [error catalog](https://stablevoy.com/docs/api/errors/); the ones you may want to handle on their own are `AuthenticationError`, `ValidationError` (with `issues`), `NotFoundError`, `RateLimitedError` and `MaintenanceError`. `TransportError` means no answer at all.
 
-Reads, and creates that carry an idempotency key, are retried on rate limits, maintenance, gateway errors while the API restarts (502, 504, 520 to 524) and failed connections, at most twice and only for waits of up to 10 seconds. Anything longer reaches you with `retry_after_seconds`, so a request never hangs. Every request times out after 30 seconds.
+Reads, and creates that carry an idempotency key, are retried on rate limits, maintenance, gateway errors while the API restarts (502, 504, 520 to 524) and failed connections, at most twice and only for waits of up to 10 seconds. Anything longer reaches you with `retry_after_seconds`, so a request never hangs. Every request times out after 30 seconds. An answer over 256 MiB is refused with `UnexpectedResponseError`.
 
 ```python
 from stablevoy import RetryPolicy, Stablevoy

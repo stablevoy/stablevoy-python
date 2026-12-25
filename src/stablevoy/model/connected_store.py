@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.keys.key_check import KeyCheck
@@ -10,10 +10,13 @@ from stablevoy.model.fields import Fields
 
 @dataclass(frozen=True)
 class ConnectedStore:
-    """What a redeemed connect code gives the shop: its API key, its webhook signing secret and the store they belong to."""
+    """
+    What a redeemed connect code gives the shop: its API key, its webhook signing secret and the store they belong to. The
+    repr shows the store only.
+    """
 
-    api_key: str
-    webhook_secret: str
+    api_key: str = field(repr=False)
+    webhook_secret: str = field(repr=False)
     store_id: str
     store_name: str
 

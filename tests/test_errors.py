@@ -168,7 +168,16 @@ def test_never_retries_a_create_without_a_key_after_a_failed_connection() -> Non
     assert t.slept == []
 
 
-@pytest.mark.parametrize("body", ["<html>", '"text"'])
+DEEP_JSON = "[" * 200_000
+
+
+def test_names_an_error_with_a_body_nested_too_deeply_by_its_status() -> None:
+    with pytest.raises(ApiError) as caught:
+        client(answer(500, DEEP_JSON)).client.platform.limits()
+    assert caught.value.code == "http_500"
+
+
+@pytest.mark.parametrize("body", ["<html>", '"text"', DEEP_JSON], ids=["html", "text", "deep"])
 def test_refuses_an_answer_that_is_not_a_json_object_or_list(body: str) -> None:
     with pytest.raises(UnexpectedResponseError):
         client(answer(200, body)).client.platform.limits()

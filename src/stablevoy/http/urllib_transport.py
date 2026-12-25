@@ -14,6 +14,8 @@ from stablevoy.http.error_factory import ErrorFactory
 from stablevoy.http.http_answer import HttpAnswer
 from stablevoy.http.opener import Opener
 from stablevoy.http.retry_policy import RetryPolicy
+from stablevoy.json_text import parse_json
+from stablevoy.keys.clean_secret import clean_secret
 
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 _RETRYABLE_STATUSES = frozenset({429, 502, 503, 504, 520, 521, 522, 523, 524})
@@ -38,11 +40,15 @@ class UrllibTransport:
         errors: ErrorFactory,
         timeout_seconds: float = 30.0,
     ) -> None:
-        if api_key is not None and not api_key.strip():
-            raise ConfigurationError("The API key is empty. Create one in the Stablevoy dashboard.")
+        key = None if api_key is None else clean_secret(api_key)
+        if api_key is not None and key is None:
+            raise ConfigurationError(
+                "The API key is empty or has a space, a line break or another character a key never has. "
+                "Copy it again from the Stablevoy dashboard."
+            )
         if not 0 < timeout_seconds <= 600:
             raise ConfigurationError(f"timeout_seconds must be more than 0 and at most 600; got {timeout_seconds}")
-        self._api_key = api_key
+        self._api_key = key
         self._base_url = self._checked_base_url(base_url)
         self._user_agent = user_agent
         self._retries = retries
@@ -115,7 +121,7 @@ class UrllibTransport:
     @staticmethod
     def _decode(body: bytes) -> object:
         try:
-            value: object = json.loads(body)
+            value = parse_json(body)
         except ValueError as error:
             raise UnexpectedResponseError("The API answered with a body that is not JSON") from error
         if not isinstance(value, dict | list):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 import socket
 import ssl
@@ -14,7 +15,7 @@ from urllib.request import build_opener
 import pytest
 
 import stablevoy
-from stablevoy import ApiError, ConfigurationError, RetryPolicy, Stablevoy, TransportError
+from stablevoy import ApiError, ConfigurationError, RetryPolicy, Stablevoy, TransportError, UnexpectedResponseError
 from stablevoy.http.deadline import Deadline
 from stablevoy.http.deadline_http_handler import DeadlineHTTPHandler
 from stablevoy.http.deadline_https_handler import DeadlineHTTPSHandler
@@ -35,6 +36,7 @@ LIMITS = {
     "openInvoicesPerStore": 1000,
     "invoicesPerMinutePerStore": 60,
 }
+LIMITS_JSON = json.dumps(LIMITS).encode()
 
 
 def test_talks_to_the_configured_host_and_names_the_integration() -> None:
@@ -76,6 +78,20 @@ def test_refuses_an_empty_key() -> None:
         Stablevoy.create("  ")
 
 
+@pytest.mark.parametrize("api_key", ["sk_test_key\n", " sk_test_key\r\n"])
+def test_sends_a_key_without_what_surrounds_it(api_key: str) -> None:
+    t = client(answer(200, LIMITS))
+    Stablevoy.create(api_key, opener=t.opener).platform.limits()
+    assert t.opener.last.headers["Authorization"] == "Bearer sk_test_key"
+
+
+def test_refuses_a_key_with_a_line_break_inside_without_repeating_it() -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        Stablevoy.create("sk_live_first\nsecond")
+    assert "first" not in str(caught.value)
+    assert "second" not in str(caught.value)
+
+
 def test_names_the_integration_in_the_user_agent() -> None:
     t = client(answer(200, LIMITS))
     built = Stablevoy.create("sk_test_key", opener=t.opener, user_agent_suffix="my-shop/2.1")
@@ -84,16 +100,13 @@ def test_names_the_integration_in_the_user_agent() -> None:
 
 
 def test_exports_the_version() -> None:
-    assert stablevoy.__version__ == "2.2.0"
+    assert stablevoy.__version__ == "2.2.1"
 
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/v1/limits":
-            self._reply(
-                200,
-                b'{"minInvoiceUsdCents":500,"maxInvoiceUsdCents":1000000,"fileVerifiedMaxInvoiceUsdCents":10000000,"dnsVerifiedMaxInvoiceUsdCents":100000000000,"defaultInvoiceLifetimeMinutes":60,"minInvoiceLifetimeMinutes":15,"maxInvoiceLifetimeMinutes":10080,"apiKeysPerStore":{"plugin":1,"mcp":5,"api":10},"openInvoicesPerStore":1000,"invoicesPerMinutePerStore":60}',
-            )
+            self._reply(200, LIMITS_JSON)
         elif self.path == "/v1/store":
             self.send_response(302)
             self.send_header("Location", "https://evil.example/steal")
@@ -105,6 +118,11 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "1000")
             self.end_headers()
             self.wfile.write(b'{"items":')
+        elif self.path == "/v1/currencies":
+            self.send_response(500)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b'{"code":')
         else:
             self._reply(404, b'{"code":"not_found","detail":"No such endpoint"}')
 
@@ -162,6 +180,21 @@ def test_reports_a_server_that_does_not_answer() -> None:
         built.platform.limits()
 
 
+@pytest.mark.parametrize("path", ["limits", "pricing"])
+def test_refuses_a_larger_answer_than_allowed_and_does_not_ask_again(local_api: str, monkeypatch: pytest.MonkeyPatch, path: str) -> None:
+    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_ANSWER_BYTES", 10)
+    slept: list[float] = []
+    built = Stablevoy.create("sk_test_key", base_url=local_api, sleep=slept.append)
+    with pytest.raises(UnexpectedResponseError, match="more than 10 bytes"):
+        getattr(built.platform, path)()
+    assert slept == []
+
+
+def test_accepts_an_answer_of_exactly_the_allowed_size(local_api: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_ANSWER_BYTES", len(LIMITS_JSON))
+    assert Stablevoy.create("sk_test_key", base_url=local_api).platform.limits().min_invoice_usd_cents == 500
+
+
 def test_cuts_off_a_server_that_answers_one_byte_at_a_time(local_api: str) -> None:
     built = Stablevoy.create("sk_test_key", base_url=local_api, retries=RetryPolicy.none(), timeout_seconds=0.3)
     started = time.monotonic()
@@ -174,6 +207,8 @@ def test_reports_an_answer_cut_short_as_a_transport_error(local_api: str) -> Non
     built = Stablevoy.create("sk_test_key", base_url=local_api, retries=RetryPolicy.none())
     with pytest.raises(TransportError, match="broken answer"):
         built.invoices.list()
+    with pytest.raises(TransportError, match="broken answer"):
+        built.currencies.list()
 
 
 @pytest.mark.parametrize("timeout_seconds", [0, -1, math.nan, 601])

@@ -8,5 +8,5 @@ class KeyCheck(StrEnum):
 
     OK = "ok"
     MISTYPED = "mistyped"
-    """A new-format key or secret whose checksum does not match: a character is wrong or missing."""
+    """A character is wrong or missing: the checksum does not match, or an older value has a character no key has."""
     NOT_A_KEY = "not_a_key"

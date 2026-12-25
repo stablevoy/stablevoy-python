@@ -46,3 +46,11 @@ def test_says_not_a_key_for_anything_else(value: str) -> None:
 def test_secret_and_key_are_not_interchangeable() -> None:
     assert check_webhook_secret("sk_live_abc") is KeyCheck.NOT_A_KEY
     assert check_api_key(with_checksum("svwhsec_")) is KeyCheck.NOT_A_KEY
+
+
+def test_takes_an_older_value_with_a_character_no_key_has_for_a_mistyped_one() -> None:
+    for key in ("sk_live_abc def", "sk_test_abc\ndef", "sk_live_\u00a0abc"):
+        assert check_api_key(key) is KeyCheck.MISTYPED
+    assert check_webhook_secret("whsec_abc def") is KeyCheck.MISTYPED
+    # The client and the verifier drop spaces and line breaks around a value.
+    assert check_webhook_secret("whsec_abc\n") is KeyCheck.OK

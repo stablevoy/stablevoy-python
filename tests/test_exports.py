@@ -63,6 +63,12 @@ def test_refuses_a_day_or_a_filter_it_cannot_send(kwargs: dict[str, str], messag
     assert t.opener.sent == []
 
 
+@pytest.mark.parametrize("body", [b"", b"\xef\xbb\xbf"])
+def test_refuses_a_file_without_its_header_row(body: bytes) -> None:
+    with pytest.raises(UnexpectedResponseError, match="an empty file, without even its header row"):
+        client(csv(body)).client.exports.transactions(created_from="2026-11-01", created_to="2026-11-30")
+
+
 def test_passes_the_api_refusal_of_a_too_long_period_through() -> None:
     t = client(answer(400, problem(400, "invalid_export_period", "At most 366 days")))
     with pytest.raises(ApiError) as raised:

@@ -14,6 +14,8 @@ from stablevoy import (
     RefundAddressRefusal,
     RefundedAmount,
     RefundEventType,
+    RefundLinkReplacement,
+    RefundSending,
     RefundStatus,
     RefundTransfer,
     Token,
@@ -68,6 +70,29 @@ def test_create_sends_every_field_with_the_idempotency_key_and_reads_the_refund_
     )
     assert r.token == Token("USDC", USDC, 6)
     assert r.created_at == datetime.fromisoformat("2026-12-12T10:00:00.000Z")
+
+
+def test_reads_who_paid_the_last_link_and_the_last_transaction_sent() -> None:
+    documented = example("POST", "/v1/invoices/{invoiceId}/refunds", 201)["refund"]
+    assert isinstance(documented, dict)
+    sent = {
+        **documented,
+        "paidFrom": [BUYER],
+        "linkReplacement": {"at": "2026-12-26T09:00:00.000Z", "apiKeyName": None},
+        "sent": {"txHash": "0xabc", "at": "2026-12-26T10:00:00.000Z", "explorerUrl": "https://basescan.org/tx/0xabc"},
+    }
+    refund = client(answer(200, sent)).client.refunds.get(REFUND_ID)
+    assert refund.paid_from == (BUYER,)
+    assert refund.link_replacement == RefundLinkReplacement(datetime.fromisoformat("2026-12-26T09:00:00Z"), None)
+    assert refund.sent == RefundSending("0xabc", datetime.fromisoformat("2026-12-26T10:00:00Z"), "https://basescan.org/tx/0xabc")
+
+
+def test_reads_a_refund_recorded_before_the_api_sent_those_fields() -> None:
+    documented = example("POST", "/v1/invoices/{invoiceId}/refunds", 201)["refund"]
+    assert isinstance(documented, dict)
+    older = {key: value for key, value in documented.items() if key not in ("paidFrom", "linkReplacement", "sent")}
+    refund = client(answer(200, older)).client.refunds.get(REFUND_ID)
+    assert (refund.paid_from, refund.link_replacement, refund.sent) == (None, None, None)
 
 
 def test_create_sends_an_empty_body_for_a_full_refund_and_no_key_when_none_is_given() -> None:

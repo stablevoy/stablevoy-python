@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import base64
+import copy
 import hashlib
 import hmac
 import json
+import pickle
 import time
 from dataclasses import dataclass
 
@@ -10,9 +13,8 @@ import pytest
 
 from stablevoy import SignatureError, WebhookVerifier
 
-from .support import FIXTURES, example
+from .support import VECTORS, example
 
-VECTORS = json.loads((FIXTURES / "webhook-vectors.json").read_text())
 SECRET: str = VECTORS["secret"]
 PAID, TEST, PAID_WITH_SOURCE, PAYOUT_ATTENTION = VECTORS["cases"]
 
@@ -125,6 +127,39 @@ def test_refuses_what_stablevoy_did_not_sign(change: dict[str, object], reason: 
     case = {"body": PAID["body"], "header": PAID["header"], "secret": SECRET, "now": PAID["timestamp"], **change}
     with pytest.raises(SignatureError, match=reason):
         WebhookVerifier(str(case["secret"]), 300, At(int(str(case["now"])))).verify(str(case["body"]), case["header"])
+
+
+@pytest.mark.parametrize("header", VECTORS["headers"]["accepted"])
+def test_reads_the_header_by_the_rule_of_every_sdk(header: str) -> None:
+    assert WebhookVerifier(SECRET, 300, At(PAID["timestamp"])).verify(PAID["body"], header).type == "invoice.paid"
+
+
+@pytest.mark.parametrize("header", VECTORS["headers"]["refused"])
+def test_refuses_a_header_by_the_rule_of_every_sdk(header: str) -> None:
+    with pytest.raises(SignatureError):
+        WebhookVerifier(SECRET, 300, At(PAID["timestamp"])).verify(PAID["body"], header)
+
+
+@pytest.mark.parametrize("encoded", VECTORS["bodies"]["refusedBase64"].values(), ids=VECTORS["bodies"]["refusedBase64"])
+def test_refuses_a_signed_body_that_is_not_strict_json(encoded: str) -> None:
+    body = base64.b64decode(encoded)
+    signature = hmac.new(SECRET.encode(), b"1000." + body, hashlib.sha256).hexdigest()
+    with pytest.raises(SignatureError):
+        WebhookVerifier(SECRET, 300, At(1000)).verify(body, f"t=1000,v1={signature}")
+
+
+def test_refuses_a_text_body_that_cannot_be_encoded() -> None:
+    with pytest.raises(SignatureError, match="pass the raw bytes"):
+        WebhookVerifier(SECRET, 300, At(1000)).verify("\udc80", f"t=1000,v1={'a' * 64}")
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_cannot_be_pickled_and_a_copy_is_the_verifier_itself(protocol: int) -> None:
+    verifier = WebhookVerifier.create(SECRET)
+    with pytest.raises(TypeError, match="WebhookVerifier holds a secret and cannot be pickled"):
+        pickle.dumps(verifier, protocol)
+    assert copy.copy(verifier) is verifier
+    assert copy.deepcopy(verifier) is verifier
 
 
 def test_accepts_any_of_several_signatures() -> None:

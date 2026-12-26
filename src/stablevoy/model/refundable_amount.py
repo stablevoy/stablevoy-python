@@ -19,4 +19,4 @@ class RefundableAmount:
 
     @classmethod
     def from_fields(cls, f: Fields) -> RefundableAmount:
-        return cls(f.string("network"), f.string("token"), f.integer("tokenDecimals"), f.string("confirmed"), f.string("remaining"))
+        return cls(f.string("network"), f.string("token"), f.integer("tokenDecimals"), f.amount("confirmed"), f.amount("remaining"))

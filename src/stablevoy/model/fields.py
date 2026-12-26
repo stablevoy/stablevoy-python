@@ -1,12 +1,22 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime
 from typing import TypeVar
 
 from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
+from stablevoy.time.utc_day import is_utc_day
 
 T = TypeVar("T")
+
+# 2^53 - 1: a larger number cannot be read exactly in every language the API has a library for, and the API sends none.
+_MAX_COUNT = 9_007_199_254_740_991
+_AMOUNT = re.compile(r"[0-9]+")
+# An ISO 8601 moment with seconds and a zone, the only form the API sends. datetime.fromisoformat reads more forms.
+_MOMENT = re.compile(
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 
 
 class Fields:
@@ -35,15 +45,24 @@ class Fields:
         return value
 
     def integer(self, key: str) -> int:
-        value = self._value(key)
-        if not isinstance(value, int) or isinstance(value, bool):
-            raise self._wrong(key, "an integer")
-        return value
+        """A whole number, 0 or more."""
+        count = _count(self._value(key))
+        if count is None:
+            raise self._wrong(key, "a whole number, 0 or more")
+        return count
 
     def nullable_integer(self, key: str) -> int | None:
         value = self._value(key)
-        if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
-            raise self._wrong(key, "an integer or null")
+        count = _count(value)
+        if value is not None and count is None:
+            raise self._wrong(key, "a whole number, 0 or more, or null")
+        return count
+
+    def amount(self, key: str) -> str:
+        """An amount in the smallest unit of a token, sent as text because it can be larger than a number holds."""
+        value = self.string(key)
+        if _AMOUNT.fullmatch(value) is None:
+            raise self._wrong(key, "an amount in digits")
         return value
 
     def boolean(self, key: str) -> bool:
@@ -103,13 +122,19 @@ class Fields:
         return self._data[key]
 
     def _parse_date(self, key: str, value: str) -> datetime:
-        try:
-            parsed = datetime.fromisoformat(value)
-        except ValueError:
-            raise self._wrong(key, "an ISO 8601 date") from None
-        if parsed.tzinfo is None:
+        match = _MOMENT.fullmatch(value)
+        if match is None or not is_utc_day(match[1]):
             raise self._wrong(key, "an ISO 8601 date with a time zone")
-        return parsed
+        return datetime.fromisoformat(value)
 
     def _wrong(self, key: str, expected: str) -> UnexpectedResponseError:
         return UnexpectedResponseError(f"{self.path_of(key)} is not {expected}")
+
+
+def _count(value: object) -> int | None:
+    """Counts and amounts only. JSON does not tell 1999 from 1999.0, so a whole number written either way is the same one."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if not isinstance(value, int) or isinstance(value, bool):
+        return None
+    return value if 0 <= value <= _MAX_COUNT else None

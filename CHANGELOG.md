@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.0
+
+Security fixes and new refund fields. Updating is recommended for every shop.
+
+- Read this if your webhook handler adds a balance or sends a key: one invoice can send several events with a paid status (`invoice.paid`, then `invoice.overpaid` when the buyer sends more, and `invoice.payment_flagged`), each with its own `event.id`. Give the goods once per `event.invoice.id`, not once per event. The README example and the docstring of `WebhookEvent` say so and show how.
+- `CheckoutLink` reports a Tron network as mismatched when its address is not the payout wallet itself, and raises `PayoutMismatchError` when no other network is left. On Tron the buyer pays that wallet directly, so another address there is never right.
+- An answer cut off by the timeout, or whose connection broke inside the headers, is a `TransportError`, and is retried where a repeat is safe. Without `Content-Length` it was taken for a complete answer.
+- The errors a `TransportError` is chained to no longer carry their tracebacks. The frames held the request with the API key, so an error tracker that stores local variables could store the key.
+- The client and `WebhookVerifier` refuse `pickle` with a `TypeError`: the API key or the webhook secret would end up in a cache or a queue. Copying them keeps working.
+- An export without its header row is refused with `UnexpectedResponseError` instead of being returned as an empty string.
+- Answers and events are read by one strict rule, the same in the Node, PHP and Python SDKs: JSON is UTF-8 without `NaN` and `Infinity`, counts and amounts are whole and not negative, a date has seconds and a time zone, and a signature in the webhook header is exactly 64 hex characters.
+- An answer over 16 MiB is refused. Exports keep their limit of 256 MiB.
+- `created_from` and `created_to` with a day that does not exist, such as 2026-02-31, are refused before a request.
+- `Refund` gains `paid_from`, `link_replacement` and `sent`, the last fields with None as the default, with the classes `RefundLinkReplacement` and `RefundSending`. They are None in a webhook event recorded before the API sent them.
+- Dev dependencies are installed from a full list with hashes, so a release is built only with the reviewed files. The package itself still has no runtime dependencies.
+
 ## 2.2.2
 
 - `check_api_key()` and `check_webhook_secret()` answer `KeyCheck.MISTYPED` for an older key or secret (`sk_live_`, `sk_test_`, `whsec_`) with a space, a line break or a character outside printable ASCII inside. They answered `KeyCheck.OK`, although the client and the webhook verifier refuse such a value.

@@ -8,13 +8,18 @@ from stablevoy.errors.signature_error import SignatureError
 from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.json_text import parse_json
 from stablevoy.keys.clean_secret import clean_secret
+from stablevoy.keys.keeps_secret import KeepsSecret
 from stablevoy.model.fields import Fields
 from stablevoy.time.clock import Clock
 from stablevoy.time.system_clock import SystemClock
 from stablevoy.webhook.webhook_event import WebhookEvent
 
+# The two parts of the header that count, each whole: a part of another form is passed over, as a future version may add one.
+_TIMESTAMP_PART = re.compile(r"[ \t]*t=([0-9]{1,12})[ \t]*")
+_SIGNATURE_PART = re.compile(r"[ \t]*v1=([0-9a-f]{64})[ \t]*")
 
-class WebhookVerifier:
+
+class WebhookVerifier(KeepsSecret):
     """
     Checks the X-Stablevoy-Signature header of a webhook (t=<unix>,v1=<hex hmac-sha256(secret, t + "." + raw body)>) and
     returns the event. Pass the raw request body exactly as received, before any JSON parsing.
@@ -44,7 +49,10 @@ class WebhookVerifier:
         return cls(secret, tolerance_seconds, SystemClock())
 
     def verify(self, raw_body: bytes | str, signature_header: str | None) -> WebhookEvent:
-        body = raw_body.encode() if isinstance(raw_body, str) else raw_body
+        try:
+            body = raw_body.encode() if isinstance(raw_body, str) else raw_body
+        except UnicodeEncodeError as error:
+            raise SignatureError("The webhook body is not UTF-8 text; pass the raw bytes of the request") from error
         timestamp, signatures = self._parse(signature_header or "")
         if abs(self._clock.now() - timestamp) > self._tolerance:
             raise SignatureError("The webhook signature is too old or from the future; check the server clock")
@@ -67,11 +75,10 @@ class WebhookVerifier:
         timestamp: int | None = None
         signatures: list[str] = []
         for part in header.split(","):
-            key, _, value = part.strip().partition("=")
-            if key == "t" and re.fullmatch(r"\d{1,12}", value):
-                timestamp = int(value)
-            elif key == "v1" and re.fullmatch(r"[0-9a-f]{1,128}", value):
-                signatures.append(value)
+            if time := _TIMESTAMP_PART.fullmatch(part):
+                timestamp = int(time[1])
+            elif signature := _SIGNATURE_PART.fullmatch(part):
+                signatures.append(signature[1])
         if timestamp is None or not signatures:
             raise SignatureError("The X-Stablevoy-Signature header is malformed")
         return timestamp, signatures

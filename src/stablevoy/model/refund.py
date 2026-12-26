@@ -5,6 +5,8 @@ from datetime import datetime
 
 from stablevoy.model.fields import Fields
 from stablevoy.model.refund_address_refusal import RefundAddressRefusal
+from stablevoy.model.refund_link_replacement import RefundLinkReplacement
+from stablevoy.model.refund_sending import RefundSending
 from stablevoy.model.refund_transfer import RefundTransfer
 from stablevoy.model.token import Token
 
@@ -42,11 +44,23 @@ class Refund:
     transfer_seen_at: datetime | None
     completed_at: datetime | None
     cancelled_at: datetime | None
+    paid_from: tuple[str, ...] | None = None
+    """
+    The wallets that paid the invoice on this network in this token. Compare refund_address with them before the refund is
+    sent: another wallet is possible, but ask the buyer. None only in a webhook event recorded before the API sent it.
+    """
+    link_replacement: RefundLinkReplacement | None = None
+    """None when the buyer link was never replaced."""
+    sent: RefundSending | None = None
+    """None when nothing was sent from the dashboard yet."""
 
     @classmethod
     def from_fields(cls, f: Fields) -> Refund:
         refusal = f.nullable_child("addressRefusal")
         transfer = f.nullable_child("transfer")
+        carried = f.raw()
+        replacement = f.nullable_child("linkReplacement") if "linkReplacement" in carried else None
+        sent = f.nullable_child("sent") if "sent" in carried else None
         return cls(
             f.string("id"),
             f.string("invoiceId"),
@@ -54,7 +68,7 @@ class Refund:
             f.string("status"),
             f.string("network"),
             Token.from_fields(f.child("token")),
-            f.string("amount"),
+            f.amount("amount"),
             f.nullable_string("refundAddress"),
             f.nullable_string("addressSource"),
             None if refusal is None else RefundAddressRefusal.from_fields(refusal),
@@ -67,4 +81,7 @@ class Refund:
             f.nullable_date("transferSeenAt"),
             f.nullable_date("completedAt"),
             f.nullable_date("cancelledAt"),
+            f.strings("paidFrom") if "paidFrom" in carried else None,
+            None if replacement is None else RefundLinkReplacement.from_fields(replacement),
+            None if sent is None else RefundSending.from_fields(sent),
         )

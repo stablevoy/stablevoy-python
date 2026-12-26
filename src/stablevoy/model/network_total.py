@@ -18,4 +18,4 @@ class NetworkTotal:
 
     @classmethod
     def from_fields(cls, f: Fields) -> NetworkTotal:
-        return cls(f.string("network"), f.string("token"), f.integer("payments"), f.string("receivedUsdMicros"))
+        return cls(f.string("network"), f.string("token"), f.integer("payments"), f.amount("receivedUsdMicros"))

@@ -57,6 +57,8 @@ from stablevoy.model.pricing import Pricing
 from stablevoy.model.refund import Refund
 from stablevoy.model.refund_address_refusal import RefundAddressRefusal
 from stablevoy.model.refund_event_type import RefundEventType
+from stablevoy.model.refund_link_replacement import RefundLinkReplacement
+from stablevoy.model.refund_sending import RefundSending
 from stablevoy.model.refund_status import RefundStatus
 from stablevoy.model.refund_transfer import RefundTransfer
 from stablevoy.model.refundable_amount import RefundableAmount
@@ -136,6 +138,8 @@ __all__ = [
     "Refund",
     "RefundAddressRefusal",
     "RefundEventType",
+    "RefundLinkReplacement",
+    "RefundSending",
     "RefundStatus",
     "RefundTransfer",
     "RefundableAmount",

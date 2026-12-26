@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import re
-from datetime import date
 
+from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.http.transport import Transport
+from stablevoy.time.utc_day import is_utc_day
 
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _FILTER = re.compile(r"[a-z_]{1,32}")
 
 
@@ -21,7 +21,7 @@ class Exports:
 
     def transactions(self, *, created_from: str, created_to: str) -> str:
         """Payments confirmed and refunds completed in the period, one row each, with fees and transaction hashes."""
-        return self._transport.get_text("/v1/exports/transactions.csv", _period(created_from, created_to))
+        return self._file("/v1/exports/transactions.csv", _period(created_from, created_to))
 
     def invoices(self, *, created_from: str, created_to: str, status: str | None = None, source: str | None = None) -> str:
         """Invoices created in the period, one row each; status (InvoiceStatus) and source filter as in invoices.list()."""
@@ -32,15 +32,18 @@ class Exports:
             if not isinstance(value, str) or not _FILTER.fullmatch(value):
                 raise ValueError(f'{name} must be a value such as "paid"')
             query[name] = value
-        return self._transport.get_text("/v1/exports/invoices.csv", query)
+        return self._file("/v1/exports/invoices.csv", query)
+
+    def _file(self, path: str, query: dict[str, str | int]) -> str:
+        """The file always has its header row, so an empty one is a broken answer, never a period without payments."""
+        text = self._transport.get_text(path, query)
+        if text == "":
+            raise UnexpectedResponseError("The API answered with an empty file, without even its header row")
+        return text
 
 
 def _period(created_from: str, created_to: str) -> dict[str, str | int]:
     for name, value in (("created_from", created_from), ("created_to", created_to)):
-        if not isinstance(value, str) or not _DAY.fullmatch(value):
+        if not is_utc_day(value):
             raise ValueError(f"{name} must be a UTC day, YYYY-MM-DD")
-        try:
-            date.fromisoformat(value)
-        except ValueError:
-            raise ValueError(f"{name} must be a UTC day, YYYY-MM-DD") from None
     return {"createdFrom": created_from, "createdTo": created_to}

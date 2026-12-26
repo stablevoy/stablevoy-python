@@ -16,12 +16,13 @@ from stablevoy.http.opener import Opener
 from stablevoy.http.retry_policy import RetryPolicy
 from stablevoy.json_text import parse_json
 from stablevoy.keys.clean_secret import clean_secret
+from stablevoy.keys.keeps_secret import KeepsSecret
 
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 _RETRYABLE_STATUSES = frozenset({429, 502, 503, 504, 520, 521, 522, 523, 524})
 
 
-class UrllibTransport:
+class UrllibTransport(KeepsSecret):
     """
     The API over HTTP: Bearer API key, JSON in and out, errors as exceptions, and retries only where a repeat cannot do
     harm (reads, deletes, and creates that carry an Idempotency-Key). ``api_key`` is None only for the one call made before a
@@ -93,6 +94,7 @@ class UrllibTransport:
             except OSError as error:
                 wait = self._retries.wait_before(attempt, None) if retryable else None
                 if wait is None:
+                    _drop_tracebacks(error)
                     raise TransportError(f"Cannot reach the Stablevoy API: {error}") from error
                 self._sleep(wait)
                 attempt += 1
@@ -158,3 +160,16 @@ class UrllibTransport:
                 f"The base URL must be https and only a host, like https://api.stablevoy.com (http only for localhost); got {base_url}"
             )
         return url
+
+
+def _drop_tracebacks(error: BaseException) -> None:
+    """
+    Takes the frames out of an error and everything it is chained to. Their locals are the request with its Authorization
+    header, and an error tracker that stores the locals of a traceback would store the API key.
+    """
+    waiting: list[BaseException | None] = [error]
+    while waiting:
+        current = waiting.pop()
+        if current is not None and current.__traceback__ is not None:
+            current.__traceback__ = None
+            waiting += [current.__cause__, current.__context__]

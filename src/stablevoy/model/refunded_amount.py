@@ -17,4 +17,4 @@ class RefundedAmount:
 
     @classmethod
     def from_fields(cls, f: Fields) -> RefundedAmount:
-        return cls(f.string("network"), f.string("token"), f.string("amount"))
+        return cls(f.string("network"), f.string("token"), f.amount("amount"))

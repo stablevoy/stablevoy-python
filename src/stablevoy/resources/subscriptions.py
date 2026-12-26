@@ -12,9 +12,9 @@ from stablevoy.model.subscription_detail import SubscriptionDetail
 from stablevoy.model.subscription_interval import SubscriptionInterval
 from stablevoy.model.subscription_page import SubscriptionPage
 from stablevoy.resources.price_body import price_body, whole_positive
+from stablevoy.time.utc_day import is_utc_day
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 
 
@@ -109,7 +109,7 @@ class Subscriptions:
         """
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise ValueError("limit must be a whole number from 1 to 100")
-        if created_from is not None and not _DAY.fullmatch(created_from):
+        if created_from is not None and not is_utc_day(created_from):
             raise ValueError("created_from must be a date as YYYY-MM-DD")
         # The API counts UTF-16 units, as JavaScript does: a character outside the basic plane (an emoji) is two.
         if external_reference is not None and not 1 <= len(external_reference.encode("utf-16-le")) // 2 <= 200:

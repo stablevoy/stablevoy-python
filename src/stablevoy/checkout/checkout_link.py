@@ -3,10 +3,11 @@ from __future__ import annotations
 from urllib.parse import quote, urlsplit
 
 from stablevoy.checkout.anchored_link import AnchoredLink
-from stablevoy.checkout.payout_anchor import PayoutAnchor
+from stablevoy.checkout.payout_anchor import PayoutAnchor, is_evm_address
 from stablevoy.errors.payout_mismatch_error import PayoutMismatchError
 from stablevoy.errors.unexpected_response_error import UnexpectedResponseError
 from stablevoy.model.created_invoice import CreatedInvoice
+from stablevoy.model.deposit_address import DepositAddress
 from stablevoy.model.invoice_fields import InvoiceFields
 from stablevoy.webhook.webhook_event import WebhookEvent
 
@@ -16,7 +17,7 @@ class CheckoutLink:
     Builds the payment link of a new invoice, or of the period invoice of a subscription event, with the shop's payout
     anchor. The link is built from the configured site and the invoice id, never taken from the answer as it is: a
     checkout_url of another site is refused, so a lying answer cannot send the buyer elsewhere. Networks whose wallet the
-    anchor does not name are reported; with none left it raises.
+    anchor does not name, or on Tron whose address is not that wallet, are reported; with none left it raises.
     """
 
     def __init__(self, site_url: str = "https://stablevoy.com") -> None:
@@ -54,10 +55,18 @@ class CheckoutLink:
         if not checkout_url.startswith(self._site_url + "/"):
             raise UnexpectedResponseError(f"The payment link of the answer is not on {self._site_url}; refusing to send the buyer there")
         addresses = invoice.deposit_addresses
-        mismatched = [a for a in addresses if not anchor.accepts(a.payout_address)]
+        mismatched = [a for a in addresses if not (anchor.accepts(a.payout_address) and _leads_to_payout(a))]
         if addresses and len(mismatched) == len(addresses):
-            wallets = ", ".join(f"{a.network}: {a.payout_address}" for a in mismatched)
+            wallets = ", ".join(f"{a.network}: {a.address if anchor.accepts(a.payout_address) else a.payout_address}" for a in mismatched)
             message = f"No network of the invoice pays to a wallet the shop confirmed ({anchor.fragment()}); the invoice pays to {wallets}"
             raise PayoutMismatchError(message)
         url = f"{self._site_url}/pay/?i={quote(invoice.id, safe='')}#{anchor.fragment()}"
         return AnchoredLink(url, tuple(a.network for a in mismatched))
+
+
+def _leads_to_payout(deposit: DepositAddress) -> bool:
+    """
+    Only an EVM network has a deposit address of its own, a contract that pays out to payout_address. On Tron the buyer pays
+    the payout wallet itself, so any other address there is not the merchant's, whatever payout_address says.
+    """
+    return (is_evm_address(deposit.address) and is_evm_address(deposit.payout_address)) or deposit.address == deposit.payout_address

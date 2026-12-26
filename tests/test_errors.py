@@ -184,7 +184,7 @@ def test_refuses_an_answer_that_is_not_a_json_object_or_list(body: str) -> None:
 
 
 def test_names_the_field_of_an_answer_it_cannot_read() -> None:
-    with pytest.raises(UnexpectedResponseError, match=re.escape("limits.maxInvoiceUsdCents is not an integer")):
+    with pytest.raises(UnexpectedResponseError, match=re.escape("limits.maxInvoiceUsdCents is not a whole number, 0 or more")):
         client(answer(200, {"minInvoiceUsdCents": 500, "maxInvoiceUsdCents": "1000"})).client.platform.limits()
 
 

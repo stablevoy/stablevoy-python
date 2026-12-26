@@ -13,6 +13,8 @@ from stablevoy.http.http_answer import HttpAnswer
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPENAPI: dict[str, object] = json.loads((FIXTURES / "openapi.json").read_text())
+# Signed by the API's own signer, and shared by the Node, PHP and Python SDKs.
+VECTORS: dict[str, Any] = json.loads((FIXTURES / "webhook-vectors.json").read_text())
 INVOICE_ID = "7c3360b5-e8cc-4775-8a13-7324d4f1296e"
 
 

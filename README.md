@@ -114,12 +114,14 @@ created = stablevoy.subscriptions.create(
     1999,
     interval=SubscriptionInterval.MONTH,
     external_reference="customer-77-gold",
-    idempotency_key="customer-77-gold",
+    idempotency_key=f"subscription-order-{order_id}",
 )
 if created.invoice is not None:
     # A subscription that starts now carries its first invoice, which gets no subscription.invoice_created event.
     link = CheckoutLink().for_invoice(created.invoice, anchor)
 ```
+
+Take the idempotency key from the order that started this subscription, not from the customer: a key used before returns the subscription it made, also a cancelled one, so a customer who comes back would get no new one.
 
 Also `interval_count` (every 2 weeks), `starts_at` (a later start, up to a year ahead, as a datetime with a time zone; the first invoice then comes with the event), `ends_after` (a number of periods) or `ends_at`, `payment_window_minutes` (how long each period invoice stays payable, shorter than one period) and `return_url`. Read one with `stablevoy.subscriptions.get(subscription_id)`, which gives the subscription and its last 24 `periods` with their invoices, or walk them with `stablevoy.subscriptions.all(status=..., external_reference=..., created_from=...)`.
 
@@ -189,7 +191,7 @@ print(created.refund.status == RefundStatus.AWAITING_ADDRESS, created.refund_url
 
 With no amount the whole confirmed amount is refunded. `amount` (a decimal string, never a float) and `currency` go together; `network`, `token` and `refund_address` pick the payment and the wallet when you know them.
 
-`refunds.list(invoice_id)` gives the refunds of an invoice and, per network and token, what is still left to refund. `refunds.get(id)` reads one, `refunds.cancel(id)` withdraws one whose transfer was not seen yet, so the amount can be refunded again, and `refunds.new_link(id)` makes a new buyer link when the old one was lost. An invoice also carries `refunded_amount` and `fully_refunded`.
+`refunds.list(invoice_id)` gives the refunds of an invoice and, per network and token, what is still left to refund. `refunds.get(id)` reads one, `refunds.cancel(id)` withdraws one whose transfer was not seen yet, so the amount can be refunded again, and `refunds.new_link(id)` makes a new buyer link when the old one was lost. A refund also tells which wallets paid the invoice (`paid_from`: compare them with `refund_address` before you send), when the buyer link was last replaced and by which key (`link_replacement`), and the last transaction sent from the dashboard (`sent`, which may still fail; `transfer` is the one that counts). An invoice also carries `refunded_amount` and `fully_refunded`.
 
 The webhooks `refund.address_provided`, `refund.completed` and `refund.cancelled` carry the refund in `event.refund`; `event.invoice` is None for them, read it with `invoices.get(event.refund.invoice_id)` when you need it. `RefundEventType.is_refund_event(event.type)` tells them apart.
 
@@ -318,9 +320,20 @@ def stablevoy_webhook():
     except SignatureError:
         return "", 400
     if event.invoice is not None and event.invoice.is_paid():
-        ...  # mark the order event.invoice.external_reference as paid; use event.id to handle each event once
+        # db is your database connection; save what you give in the same transaction.
+        with db:
+            order = db.execute(
+                "UPDATE orders SET status = 'paid' WHERE invoice_id = ? AND amount_usd_cents = ? AND status = 'waiting'",
+                (event.invoice.id, event.invoice.amount_usd_cents),
+            )
+            if order.rowcount == 1:
+                ...  # give the goods
+            else:
+                ...  # done before, or the amount differs: log it
     return "", 200
 ```
+
+Give the goods once per invoice, not once per event. One invoice can send several events with a paid status, each with its own `event.id`: a buyer who sends more after `invoice.paid` causes `invoice.overpaid`, and `invoice.payment_flagged` reports a transfer to an invoice that keeps its paid status. They can also arrive out of order. `event.id` only recognises a repeated delivery. Save the `id` and `amount_usd_cents` of the invoice with the order when you create it and compare both here; never find the order by `external_reference` alone, which is free text and not unique. `is_paid()` is also true for `paid_late`, when the money came after the invoice had ended: decide yourself whether to deliver or refund.
 
 Django: `verifier.verify(request.body, request.headers.get("X-Stablevoy-Signature"))`. FastAPI: `verifier.verify(await request.body(), request.headers.get("X-Stablevoy-Signature"))`.
 
@@ -352,7 +365,7 @@ if check_api_key(value) is KeyCheck.MISTYPED:
 
 Every error extends `StablevoyError`. API errors are `ApiError` with the HTTP `status`, a stable `code`, a readable `detail` and a link to the [error catalog](https://stablevoy.com/docs/api/errors/); the ones you may want to handle on their own are `AuthenticationError`, `ValidationError` (with `issues`), `NotFoundError`, `RateLimitedError` and `MaintenanceError`. `TransportError` means no answer at all.
 
-Reads, and creates that carry an idempotency key, are retried on rate limits, maintenance, gateway errors while the API restarts (502, 504, 520 to 524) and failed connections, at most twice and only for waits of up to 10 seconds. Anything longer reaches you with `retry_after_seconds`, so a request never hangs. Every request times out after 30 seconds. An answer over 256 MiB is refused with `UnexpectedResponseError`.
+Reads, and creates that carry an idempotency key, are retried on rate limits, maintenance, gateway errors while the API restarts (502, 504, 520 to 524) and failed connections, at most twice and only for waits of up to 10 seconds. Anything longer reaches you with `retry_after_seconds`, so a request never hangs. Every request times out after 30 seconds. An answer over 16 MiB, or an export over 256 MiB, is refused with `UnexpectedResponseError`.
 
 ```python
 from stablevoy import RetryPolicy, Stablevoy

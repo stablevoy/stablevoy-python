@@ -1,21 +1,26 @@
 from __future__ import annotations
 
+import copy
 import json
 import math
+import pickle
 import socket
 import ssl
 import subprocess
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
+from http.client import HTTPResponse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.request import build_opener
+from urllib.request import Request, build_opener
 
 import pytest
 
 import stablevoy
 from stablevoy import ApiError, ConfigurationError, RetryPolicy, Stablevoy, TransportError, UnexpectedResponseError
+from stablevoy.http import urllib_opener
 from stablevoy.http.deadline import Deadline
 from stablevoy.http.deadline_http_handler import DeadlineHTTPHandler
 from stablevoy.http.deadline_https_handler import DeadlineHTTPSHandler
@@ -100,7 +105,7 @@ def test_names_the_integration_in_the_user_agent() -> None:
 
 
 def test_exports_the_version() -> None:
-    assert stablevoy.__version__ == "2.2.2"
+    assert stablevoy.__version__ == "2.3.0"
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -123,6 +128,8 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "1000")
             self.end_headers()
             self.wfile.write(b'{"code":')
+        elif self.path.startswith("/v1/exports"):
+            self._reply(200, b"type,amount")
         else:
             self._reply(404, b'{"code":"not_found","detail":"No such endpoint"}')
 
@@ -182,7 +189,7 @@ def test_reports_a_server_that_does_not_answer() -> None:
 
 @pytest.mark.parametrize("path", ["limits", "pricing"])
 def test_refuses_a_larger_answer_than_allowed_and_does_not_ask_again(local_api: str, monkeypatch: pytest.MonkeyPatch, path: str) -> None:
-    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_ANSWER_BYTES", 10)
+    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_JSON_BYTES", 10)
     slept: list[float] = []
     built = Stablevoy.create("sk_test_key", base_url=local_api, sleep=slept.append)
     with pytest.raises(UnexpectedResponseError, match="more than 10 bytes"):
@@ -191,8 +198,99 @@ def test_refuses_a_larger_answer_than_allowed_and_does_not_ask_again(local_api: 
 
 
 def test_accepts_an_answer_of_exactly_the_allowed_size(local_api: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_ANSWER_BYTES", len(LIMITS_JSON))
+    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_JSON_BYTES", len(LIMITS_JSON))
     assert Stablevoy.create("sk_test_key", base_url=local_api).platform.limits().min_invoice_usd_cents == 500
+
+
+def test_a_file_has_a_limit_of_its_own(local_api: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert (urllib_opener.MAX_JSON_BYTES, urllib_opener.MAX_FILE_BYTES) == (16_777_216, 268_435_456)
+    built = Stablevoy.create("sk_test_key", base_url=local_api)
+    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_JSON_BYTES", 1)
+    assert built.exports.transactions(created_from="2026-11-01", created_to="2026-11-30") == "type,amount"
+    monkeypatch.setattr("stablevoy.http.urllib_opener.MAX_FILE_BYTES", 10)
+    with pytest.raises(UnexpectedResponseError, match="more than 10 bytes"):
+        built.exports.transactions(created_from="2026-11-01", created_to="2026-11-30")
+
+
+@contextmanager
+def raw_api(answer_bytes: bytes, *, hold: bool = False) -> Iterator[str]:
+    """Sends exactly these bytes to one request, then closes, or with ``hold`` keeps the connection open and silent."""
+    server = socket.create_server(("127.0.0.1", 0))
+    done = threading.Event()
+
+    def serve() -> None:
+        connection, _ = server.accept()
+        with connection:
+            connection.recv(65_536)
+            connection.sendall(answer_bytes)
+            if hold:
+                done.wait(10)
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.getsockname()[1]}"
+    finally:
+        done.set()
+        thread.join()
+        server.close()
+
+
+@pytest.mark.parametrize(
+    "cut",
+    [
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n",
+        b"HTTP/1.1 200 OK\r\nContent-Ty",
+        b"HTTP/1.1 200 OK\r\n",
+        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n[1",
+    ],
+)
+def test_an_answer_cut_short_is_never_a_whole_one(cut: bytes) -> None:
+    with raw_api(cut) as url, pytest.raises(TransportError):
+        Stablevoy.create("sk_test_key", base_url=url, retries=RetryPolicy.none()).platform.networks()
+
+
+@pytest.mark.parametrize("line_end", [b"\r\n", b"\n"])
+def test_takes_an_answer_that_ends_with_the_connection(line_end: bytes) -> None:
+    with raw_api(b"HTTP/1.1 200 OK" + line_end + b"Connection: close" + line_end * 2 + b"[]") as url:
+        assert Stablevoy.create("sk_test_key", base_url=url).platform.networks() == ()
+
+
+def test_an_answer_ended_by_the_deadline_is_a_timeout_not_an_answer() -> None:
+    opener = UrllibOpener(lambda deadline: build_opener(NoRedirects, _SlowSocketTimeout(deadline)))
+    with (
+        raw_api(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n[]", hold=True) as url,
+        pytest.raises(TimeoutError, match="no complete answer"),
+    ):
+        opener.send(Request(url), 0.3)  # noqa: S310 - the local test server
+
+
+class _SlowSocketTimeout(DeadlineHTTPHandler):
+    """The socket timeout never fires first, so only the deadline can end the exchange."""
+
+    def http_open(self, req: Request) -> HTTPResponse:
+        req.timeout = 30
+        return super().http_open(req)
+
+
+def test_the_errors_behind_a_transport_error_hold_no_frames_with_the_key() -> None:
+    built = Stablevoy.create("sk_test_key", base_url="http://127.0.0.1:9", retries=RetryPolicy.none(), timeout_seconds=2)
+    with pytest.raises(TransportError) as caught:
+        built.platform.limits()
+    behind = caught.value.__cause__
+    chained = 0
+    while behind is not None:
+        assert behind.__traceback__ is None
+        behind = behind.__cause__ or behind.__context__
+        chained += 1
+    assert chained > 1
+
+
+def test_a_client_cannot_be_pickled_and_can_be_copied() -> None:
+    t = client(answer(200, LIMITS))
+    with pytest.raises(TypeError, match="holds a secret and cannot be pickled"):
+        pickle.dumps(t.client)
+    assert copy.deepcopy(t.client).platform.limits().min_invoice_usd_cents == 500
 
 
 def test_cuts_off_a_server_that_answers_one_byte_at_a_time(local_api: str) -> None:

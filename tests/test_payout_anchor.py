@@ -10,7 +10,9 @@ EVM = "0x5cc5bc5cc5bc5cc5bc5cc5bc5cc5bc5cc5bc5cc5"
 TRON = "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8"
 
 
-def created(evm_payout: str, tron_payout: str | None = None, checkout_url: str | None = None) -> CreatedInvoice:
+def created(
+    evm_payout: str, tron_payout: str | None = None, checkout_url: str | None = None, tron_address: str | None = None
+) -> CreatedInvoice:
     """The documented answer of POST /v1/invoices, with the payout wallets set per network."""
     data = example("POST", "/v1/invoices", 201)
     addresses = data["depositAddresses"]
@@ -19,7 +21,7 @@ def created(evm_payout: str, tron_payout: str | None = None, checkout_url: str |
     assert isinstance(first, dict)
     chosen = [{**first, "network": "base", "payoutAddress": evm_payout}]
     if tron_payout is not None:
-        chosen.append({**first, "network": "tron", "address": tron_payout, "payoutAddress": tron_payout})
+        chosen.append({**first, "network": "tron", "address": tron_address or tron_payout, "payoutAddress": tron_payout})
     data["depositAddresses"] = chosen
     if checkout_url is not None:
         data["checkoutUrl"] = checkout_url
@@ -61,6 +63,14 @@ def test_reports_changed_networks_and_stops_when_none_is_left() -> None:
     other = "0x" + "99" * 20
     with pytest.raises(PayoutMismatchError, match=f"base: {other}"):
         CheckoutLink().for_invoice(created(other), PayoutAnchor(evm=EVM))
+
+
+def test_reports_a_tron_address_that_is_not_the_payout_wallet_itself() -> None:
+    elsewhere = "TN3W4H6rK2ce4vX9YnFQHwKENnHjoxb3m9"
+    anchor = PayoutAnchor(evm=EVM, tron=TRON)
+    assert CheckoutLink().for_invoice(created(EVM, TRON, tron_address=elsewhere), anchor).mismatched_networks == ("tron",)
+    with pytest.raises(PayoutMismatchError, match=f"tron: {elsewhere}"):
+        CheckoutLink().for_invoice(created("0x" + "99" * 20, TRON, tron_address=elsewhere), anchor)
 
 
 def test_refuses_a_payment_link_of_another_site() -> None:

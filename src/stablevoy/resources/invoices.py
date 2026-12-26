@@ -12,9 +12,9 @@ from stablevoy.model.invoice_page import InvoicePage
 from stablevoy.model.invoice_summary import InvoiceSummary
 from stablevoy.model.summary_range import summary_range_query
 from stablevoy.resources.price_body import price_body
+from stablevoy.time.utc_day import is_utc_day
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 
 
@@ -94,7 +94,7 @@ class Invoices:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise ValueError("limit must be a whole number from 1 to 100")
         for name, day in (("created_from", created_from), ("created_to", created_to)):
-            if day is not None and not _DAY.fullmatch(day):
+            if day is not None and not is_utc_day(day):
                 raise ValueError(f"{name} must be a date as YYYY-MM-DD")
         # The API counts UTF-16 units, as JavaScript does: a character outside the basic plane (an emoji) is two.
         if search is not None and not 1 <= len(search.encode("utf-16-le")) // 2 <= 200:

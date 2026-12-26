@@ -1,8 +1,5 @@
-import re
-
 from stablevoy.model.summary_period import SummaryPeriod
-
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+from stablevoy.time.utc_day import is_utc_day
 
 
 def summary_range_query(period: str | None, created_from: str | None, created_to: str | None) -> dict[str, str | int]:
@@ -20,7 +17,7 @@ def summary_range_query(period: str | None, created_from: str | None, created_to
         query["period"] = period
         return query
     for name, key, day in (("created_from", "createdFrom", created_from), ("created_to", "createdTo", created_to)):
-        if day is None or not _DAY.fullmatch(day):
+        if day is None or not is_utc_day(day):
             raise ValueError(f"{name} must be a date as YYYY-MM-DD")
         query[key] = day
     return query

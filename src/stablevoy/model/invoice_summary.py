@@ -41,8 +41,8 @@ class InvoiceSummary:
             invoices.integer("count"),
             {status: by_status.integer(status) for status in by_status.raw()},
             f.integer("invoicedUsdCents"),
-            f.string("receivedUsdMicros"),
+            f.amount("receivedUsdMicros"),
             f.objects("byNetwork", NetworkTotal.from_fields),
-            f.string("shortfallUsdMicros"),
+            f.amount("shortfallUsdMicros"),
             f.integer("shortfallInvoiceCount"),
         )

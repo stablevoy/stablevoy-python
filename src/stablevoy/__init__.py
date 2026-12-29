@@ -83,6 +83,8 @@ from stablevoy.model.underpayment_tolerance import UnderpaymentTolerance
 from stablevoy.model.unmatched_transfer import UnmatchedTransfer
 from stablevoy.model.wallet_connection import WalletConnection
 from stablevoy.model.wallet_failure_reason import WalletFailureReason
+from stablevoy.model.webhook_delivery_attempt import WebhookDeliveryAttempt
+from stablevoy.model.webhook_event_record import WebhookEventRecord
 from stablevoy.model.webhook_health import WebhookHealth
 from stablevoy.resources.exports import Exports
 from stablevoy.resources.refunds import Refunds
@@ -175,7 +177,9 @@ __all__ = [
     "ValidationError",
     "WalletConnection",
     "WalletFailureReason",
+    "WebhookDeliveryAttempt",
     "WebhookEvent",
+    "WebhookEventRecord",
     "WebhookHealth",
     "WebhookVerifier",
     "__version__",

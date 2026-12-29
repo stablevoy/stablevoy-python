@@ -105,7 +105,7 @@ def test_names_the_integration_in_the_user_agent() -> None:
 
 
 def test_exports_the_version() -> None:
-    assert stablevoy.__version__ == "2.3.0"
+    assert stablevoy.__version__ == "2.4.0"
 
 
 class _Handler(BaseHTTPRequestHandler):

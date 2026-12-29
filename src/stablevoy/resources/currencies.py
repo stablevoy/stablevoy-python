@@ -1,10 +1,7 @@
-import re
-
 from stablevoy.http.transport import Transport
 from stablevoy.model.currency import Currency
 from stablevoy.model.fields import Fields
-
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+from stablevoy.resources.check_uuid import check_uuid
 
 
 class Currencies:
@@ -22,9 +19,7 @@ class Currencies:
         The same list for one store (the key's own store), with its own fixed rates and the rate an invoice of the store
         would use now. effective None: an invoice in that currency is refused right now.
         """
-        # Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-        if not _UUID.fullmatch(store_id):
-            raise ValueError("A store id is a UUID, like 7c3360b5-e8cc-4775-8a13-7324d4f1296e")
+        check_uuid(store_id, "A store id is a UUID")
         return _parse(self._transport.get(f"/v1/stores/{store_id}/currencies"))
 
 

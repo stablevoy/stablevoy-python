@@ -11,10 +11,10 @@ from stablevoy.model.subscription import Subscription
 from stablevoy.model.subscription_detail import SubscriptionDetail
 from stablevoy.model.subscription_interval import SubscriptionInterval
 from stablevoy.model.subscription_page import SubscriptionPage
+from stablevoy.resources.check_uuid import check_uuid
 from stablevoy.resources.price_body import price_body, whole_positive
 from stablevoy.time.utc_day import is_utc_day
 
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 
 
@@ -90,7 +90,7 @@ class Subscriptions:
 
     def get(self, subscription_id: str) -> SubscriptionDetail:
         """One subscription with its last 24 periods and their invoices, newest first."""
-        _check_id(subscription_id)
+        check_uuid(subscription_id, "A subscription id is a UUID")
         return SubscriptionDetail.from_fields(Fields.of(self._transport.get(f"/v1/subscriptions/{subscription_id}"), "subscription"))
 
     def list(
@@ -116,7 +116,7 @@ class Subscriptions:
             raise ValueError("external_reference must be 1 to 200 characters")
         query: dict[str, str | int] = {"limit": limit}
         if cursor is not None:
-            _check_id(cursor, "A cursor is the next_cursor of the previous page")
+            check_uuid(cursor, "A cursor is the next_cursor of the previous page")
             query["cursor"] = cursor
         for key, value in (("status", status), ("externalReference", external_reference), ("createdFrom", created_from)):
             if value is not None:
@@ -149,7 +149,7 @@ class Subscriptions:
         default: the choice is yours on every call. A cancelled or ended subscription is refused with
         subscription_not_cancellable.
         """
-        _check_id(subscription_id)
+        check_uuid(subscription_id, "A subscription id is a UUID")
         # Checked at run time too: a truthy value such as "no" must not become a choice.
         if not isinstance(at_period_end, bool):
             raise TypeError("at_period_end must be True (cancel when the current period ends) or False (cancel now)")
@@ -157,9 +157,3 @@ class Subscriptions:
         return SubscriptionDetail.from_fields(
             Fields.of(self._transport.post(f"/v1/subscriptions/{subscription_id}/cancel", body), "subscription")
         )
-
-
-def _check_id(value: str, what: str = "A subscription id is a UUID") -> None:
-    # Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-    if not _UUID.fullmatch(value):
-        raise ValueError(f"{what}, like 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")

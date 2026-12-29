@@ -11,10 +11,10 @@ from stablevoy.model.invoice import Invoice
 from stablevoy.model.invoice_page import InvoicePage
 from stablevoy.model.invoice_summary import InvoiceSummary
 from stablevoy.model.summary_range import summary_range_query
+from stablevoy.resources.check_uuid import check_uuid
 from stablevoy.resources.price_body import price_body
 from stablevoy.time.utc_day import is_utc_day
 
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 
 
@@ -62,7 +62,7 @@ class Invoices:
         return CreatedInvoice.from_fields(Fields.of(self._transport.post("/v1/invoices", body, idempotency_key), "invoice"))
 
     def get(self, invoice_id: str) -> Invoice:
-        _check_id(invoice_id)
+        check_uuid(invoice_id, "An invoice id is a UUID")
         return Invoice.from_fields(Fields.of(self._transport.get(f"/v1/invoices/{invoice_id}"), "invoice"))
 
     def cancel(self, invoice_id: str) -> Invoice:
@@ -72,7 +72,7 @@ class Invoices:
         unchanged. Once a payment has been seen the API refuses with ApiError.INVOICE_NOT_CANCELLABLE; money that still
         arrives after a cancel makes the invoice paid_late. Not retried on its own; calling it again is safe.
         """
-        _check_id(invoice_id)
+        check_uuid(invoice_id, "An invoice id is a UUID")
         return Invoice.from_fields(Fields.of(self._transport.post(f"/v1/invoices/{invoice_id}/cancel", {}), "invoice"))
 
     def list(
@@ -124,7 +124,7 @@ class Invoices:
         once, with the time it was first reached), the first payment seen on chain and the outcome. Buyers who pay from
         another device or by hand may skip page steps.
         """
-        _check_id(invoice_id)
+        check_uuid(invoice_id, "An invoice id is a UUID")
         return CheckoutTrail.from_fields(Fields.of(self._transport.get(f"/v1/invoices/{invoice_id}/checkout-trail"), "checkoutTrail"))
 
     def all(
@@ -153,9 +153,3 @@ class Invoices:
             if page.next_cursor is None:
                 return
             cursor = page.next_cursor
-
-
-def _check_id(invoice_id: str) -> None:
-    # Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-    if not _UUID.fullmatch(invoice_id):
-        raise ValueError("An invoice id is a UUID, like 7c3360b5-e8cc-4775-8a13-7324d4f1296e")

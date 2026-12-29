@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.0
+
+- `stores.send_test_webhook(store_id)` sends a test event to your webhook URL and returns its id, and `stores.webhook_event(store_id, event_id)` returns the event with every delivery attempt: the HTTP status your endpoint answered, the error and the time it took (`WebhookEventRecord`, `WebhookDeliveryAttempt`). With the API key of the store, so a shop can check by itself that events reach it.
+- `ApiError.WEBHOOK_NOT_CONFIGURED`: the store has no webhook URL to test.
+- An id that is not text is refused by every method with a `ValueError`, before a request. Only the refund methods checked the type; the others failed with a `TypeError`.
+- The bundled OpenAPI snapshot is refreshed.
+- Dev dependencies: tomlkit 0.15.3 (needed by hatchling). Not taken: coverage 7.18.1 (released less than 3 days ago). The package itself still has no runtime dependencies.
+
 ## 2.3.0
 
 Security fixes and new refund fields. Updating is recommended for every shop.

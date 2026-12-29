@@ -7,9 +7,9 @@ from stablevoy.model.created_refund import CreatedRefund
 from stablevoy.model.fields import Fields
 from stablevoy.model.invoice_refunds import InvoiceRefunds
 from stablevoy.model.refund import Refund
+from stablevoy.resources.check_uuid import check_uuid
 from stablevoy.resources.currency_code import currency_code
 
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 _DECIMAL = re.compile(r"(0|[1-9]\d*)(\.\d+)?")
 _AMOUNT_MAX = 24
@@ -49,7 +49,7 @@ class Refunds:
         Pass your own id as the idempotency key (such as the order id and a counter): a retry with the same key returns
         the first refund, without refund_url, and only then does this library retry on its own.
         """
-        _check_id(invoice_id, "An invoice id is a UUID")
+        check_uuid(invoice_id, "An invoice id is a UUID")
         if idempotency_key is not None and not _IDEMPOTENCY_KEY.fullmatch(idempotency_key):
             raise ValueError(
                 "The idempotency key must be 1 to 255 printable ASCII characters without spaces, such as your order id and a counter"
@@ -84,25 +84,19 @@ class Refunds:
 
     def list(self, invoice_id: str) -> InvoiceRefunds:
         """Every refund of the invoice, oldest first, and what can still be refunded per network and token."""
-        _check_id(invoice_id, "An invoice id is a UUID")
+        check_uuid(invoice_id, "An invoice id is a UUID")
         return InvoiceRefunds.from_fields(Fields.of(self._transport.get(f"/v1/invoices/{invoice_id}/refunds"), "refunds"))
 
     def get(self, refund_id: str) -> Refund:
-        _check_id(refund_id)
+        check_uuid(refund_id, "A refund id is a UUID")
         return Refund.from_fields(Fields.of(self._transport.get(f"/v1/refunds/{refund_id}"), "refund"))
 
     def cancel(self, refund_id: str) -> Refund:
         """Withdraws a refund whose transfer was not seen yet; the amount can be refunded again (refund.cancelled)."""
-        _check_id(refund_id)
+        check_uuid(refund_id, "A refund id is a UUID")
         return Refund.from_fields(Fields.of(self._transport.post(f"/v1/refunds/{refund_id}/cancel", {}), "refund"))
 
     def new_link(self, refund_id: str) -> str:
         """A new buyer link for a refund that waits for the address; the previous link stops working."""
-        _check_id(refund_id)
+        check_uuid(refund_id, "A refund id is a UUID")
         return Fields.of(self._transport.post(f"/v1/refunds/{refund_id}/link", {}), "refund link").string("refundUrl")
-
-
-def _check_id(value: str, what: str = "A refund id is a UUID") -> None:
-    # Ids are UUIDs; anything else (such as "..") could make the request reach another path with your key.
-    if not isinstance(value, str) or not _UUID.fullmatch(value):
-        raise ValueError(f"{what}, like 7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")

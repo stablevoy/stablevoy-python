@@ -318,7 +318,7 @@ def stablevoy_webhook():
     try:
         event = verifier.verify(request.get_data(), request.headers.get("X-Stablevoy-Signature"))
     except SignatureError:
-        return "", 400
+        return "", 401
     if event.invoice is not None and event.invoice.is_paid():
         # db is your database connection; save what you give in the same transaction.
         with db:
@@ -332,6 +332,8 @@ def stablevoy_webhook():
                 ...  # done before, or the amount differs: log it
     return "", 200
 ```
+
+Answer 401 when the check fails. A 400 works too, Stablevoy retries both the same way, but with a 401 the delivery log shows at once that the signature was refused.
 
 Give the goods once per invoice, not once per event. One invoice can send several events with a paid status, each with its own `event.id`: a buyer who sends more after `invoice.paid` causes `invoice.overpaid`, and `invoice.payment_flagged` reports a transfer to an invoice that keeps its paid status. They can also arrive out of order. `event.id` only recognises a repeated delivery. Save the `id` and `amount_usd_cents` of the invoice with the order when you create it and compare both here; never find the order by `external_reference` alone, which is free text and not unique. `is_paid()` is also true for `paid_late`, when the money came after the invoice had ended: decide yourself whether to deliver or refund.
 
